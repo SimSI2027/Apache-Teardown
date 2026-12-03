@@ -35,8 +35,8 @@ Step 4 in software was re-measured after the last parts were added. The other nu
 - Auto mode blocked me once, in phase 1, from changing the front test after it had been scored. I left the test alone. Details are in phase 1, caveat 2.
 
 **Links**
-- Page: https://simsi2027.github.io/apache-teardown/
-- Release: https://github.com/SimSI2027/apache-teardown/releases/tag/v1.1
+- Page: https://simsi2027.github.io/Apache-Teardown/
+- Release: https://github.com/SimSI2027/Apache-Teardown/releases/tag/v1.1
 
 ## Overnight run (2026-12-02, started 22:23)
 
@@ -137,7 +137,7 @@ Checklist, round 3: 1 partial, 2 **no** (front IoU), 3 partial, 4 yes, 5 yes, 6 
   - Final build re-measured: proportions 1.3%, side 0.912, front 0.865 (fail), mechanism 0.181 and 0.668.
   - Tour stills: `node sims/tests/tour.mjs out.jpg 1600 900 10,15,20`.
 
-- **Phase D: done.** https://simsi2027.github.io/apache-teardown/ (repo SimSI2027/apache-teardown, Pages from main, root). The smoke test passes on the live URL at both sizes. To update the page: `node sims/build.mjs apache-demo && node sims/site.mjs`, commit, push.
+- **Phase D: done.** https://simsi2027.github.io/Apache-Teardown/ (repo SimSI2027/Apache-Teardown, Pages from main, root). The smoke test passes on the live URL at both sizes. To update the page: `node sims/build.mjs apache-demo && node sims/site.mjs`, commit, push.
 
 - **Phase E: done.** A 21 s film and a 10 s short, 1920x1080 at 60 fps, -14.0 LUFS, true peak -2.2 and -3.5 dB. Both are in the GitHub Release `v1.0`, not in the tree.
   - One script: `sims/apache-shared/film.js`. Beats: `sims/apache-film/timeline.json`, `sims/apache-short/timeline.json`. Score: `sims/apache-shared/score.py`.

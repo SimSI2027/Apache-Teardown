@@ -2,11 +2,11 @@
 
 An AH-64D Apache Longbow built entirely in code, running from one model, that takes itself apart part by part.
 
-**[Open the live page](https://simsi2027.github.io/apache-teardown/)**
+**[Open the live page](https://simsi2027.github.io/Apache-Teardown/)**
 
-[![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/apache-teardown/)
+[![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/apache-teardown/releases/download/v1.1/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/apache-teardown/releases/download/v1.1/apache-short.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.1/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.1/apache-short.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 

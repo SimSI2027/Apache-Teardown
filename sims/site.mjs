@@ -1,6 +1,6 @@
 // node sims/site.mjs : out/dist/apache-demo.html -> index.html for GitHub Pages, with the share card's meta tags.
 import fs from 'node:fs';
-const URL = 'https://simsi2027.github.io/apache-teardown/';
+const URL = 'https://simsi2027.github.io/Apache-Teardown/';
 const T = 'Apache teardown: an AH-64D Longbow that takes itself apart';
 const D = 'An interactive 3D study model of the AH-64D Apache Longbow, built in code. Open the engines, rotor head and drivetrain, and watch one model run them all.';
 const icon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4l24 24M28 4L4 28' stroke='%231b1e1c' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5a1f'/%3E%3C/svg%3E";

@@ -117,3 +117,6 @@ at 0.2 s. Fix collisions with numbers in the parameter block, never with the cam
 - The skin is grey-olive as measured from the photos (#5d5953 to #69655b), not dark green.
 - Flagged numbers stay marked "approx.", and the page labels the start-up timing "simulation pacing".
 - Merged run: the still loop self-approves on measured checks, max 3 rounds.
+- Repo name is Apache-Teardown (capitals as written), never lowercase.
+- Tests run on the AMD integrated graphics; renders and captures run on the RTX 4090. Always verify and log which chip actually ran.
+- The front outline check uses the AH-64D photo trace. The AH-64A drawing is used for the side view only.

@@ -6,29 +6,11 @@ prints them. To add a sound, write a function here in the same shape.
 Use the module-level `random` for noise so renders stay reproducible.
 """
 
-import array
 import bisect
 import math
-import os
 import random
-import subprocess
 
 SR = 48000
-FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
-SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
-
-
-def sample(name, start=0.0, dur=None):
-    """Recorded sound from sfx/samples (or any path): keyboards, room tone. start/dur trim it in seconds."""
-    path = name if os.path.isabs(name) else os.path.join(SAMPLES, name)
-    cmd = [FFMPEG, "-v", "error", "-ss", str(start), "-i", path]
-    if dur is not None:
-        cmd += ["-t", str(dur)]
-    cmd += ["-ac", "1", "-ar", str(SR), "-f", "s16le", "-"]
-    raw = subprocess.run(cmd, check=True, capture_output=True).stdout
-    pcm = array.array("h")
-    pcm.frombytes(raw[: len(raw) // 2 * 2])
-    return [x / 32768 for x in pcm]
 
 
 def bandnoise(n, fc_at, q=0.8):

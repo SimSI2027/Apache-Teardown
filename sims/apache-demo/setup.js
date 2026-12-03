@@ -40,7 +40,10 @@ export function makeSetup({$, io, onInput, onOpen}) {
   return {
     get open() { return open; }, show,
     /** True when the key belongs to the panel: Esc closes it, and the sliders keep their own arrow keys. */
-    key(e) { if (!open) return false; if (e.key === 'Escape') { if (io.waiting || io.calibrating) { io.stop(); msg(HELP); build(); } else show(false); return true; } return el.contains(e.target) && !['e', 'q', 'r', 'c', 'h', 'w', 'a', 's', 'd'].includes(e.key.toLowerCase()); },
+    key(e) { if (!open) return false;
+      // Tab stays inside the panel
+      if (e.key === 'Tab') { const f = [...el.querySelectorAll('button, input')].filter((x) => !x.disabled); const i = f.indexOf(document.activeElement); if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } return true; }
+      if (e.key === 'Escape') { if (io.waiting || io.calibrating) { io.stop(); msg(HELP); build(); } else show(false); return true; } return el.contains(e.target) && !['e', 'q', 'r', 'c', 'h', 'w', 'a', 's', 'd'].includes(e.key.toLowerCase()); },
     draw() {
       if (rev !== io.rev || build.seen !== seen()) build();
       for (const q of bars) { const v = q.k ? (io.val(q.k)?.ok ? io.val(q.k).out : 0) : ((io.devs.get(q.d)?.raw[q.a] ?? 0)); q.b.style.setProperty('--p', q.k && FN[q.k].kind === 'end' ? v : (v + 1) / 2); }

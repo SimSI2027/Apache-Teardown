@@ -1,7 +1,7 @@
 // node sims/tests/challenge.mjs [url] : the two challenges and the pilot camera. A scripted pilot flies them in the model alone, then in the page
 // through a gamepad, at 1600x900 and 390x844 on the integrated GPU. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage, sizes} from '../../gpu.mjs';
 import {GOAL, begin, track} from '../apache-shared/challenge.js';
 import {F, flyingState, hands, run} from '../apache-shared/flight.js';
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
@@ -21,7 +21,7 @@ console.log('--- the model alone');
 { const at = {...flyingState({agl: 0}), ground: 1, light: 1, hits: 1, vn: 0, ve: 0}; const end = (o) => { let c = begin('land'); for (let i = 0; i < 5; i++) c = track(c, {...at, n: GOAL.land.n, e: GOAL.land.e, hit: 0.4, ...o}, 0.5); return c.score; }; ok('precision landing: a perfect one is 100, a hard one or a miss less', end({}) === 100 && end({hit: 3}) === 70 && end({n: 0}) === 50, `${end({})}, ${end({hit: 3})}, ${end({n: 0})}`); }
 
 const url = process.argv[2] || (await localPage()); const b = await launch('test');
-for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
+for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   console.log(`--- the page, ${w}x${h}`); const ctx = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1}); const p = await ctx.newPage();
   const errs = []; p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => { window.GP = {connected: true, mapping: 'standard', id: 'test pad', index: 0, axes: [0, 0, 0, 0], buttons: [{pressed: false, value: 0}]}; navigator.getGamepads = () => [GP]; });
@@ -40,7 +40,7 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   // the pilot camera
   if (touch) { await press('[data-tab=view]'); await press('[data-view=pilot]'); } else await p.keyboard.press('v');
   await p.waitForTimeout(700); const eye = () => p.evaluate(() => { const c = LIVE.st.camera; c.updateMatrixWorld(); const m = LIVE.st.craft.root.matrixWorld.clone().invert(); const v = c.position.clone().applyMatrix4(m); const f = c.getWorldDirection(c.position.clone()); return {p: v.toArray(), f: f.toArray(), hud: document.querySelector('#ih').style.display !== 'none', canopy: LIVE.st.craft.byName.canopyTop.g.visible}; });
-  const e0 = await eye(); ok('pilot camera: in the rear seat, canopy frame and head-up numbers showing', Math.abs(e0.p[0] - 3.12) < 0.02 && Math.abs(e0.p[1] - 2.56) < 0.02 && e0.hud && e0.canopy && e0.f[0] < -0.9, e0.p.map((x) => x.toFixed(2)).join(' '));
+  const e0 = await eye(); ok('pilot camera: in the rear seat, canopy frame and head-up numbers showing', Math.abs(e0.p[0] - 3.3) < 0.02 && Math.abs(e0.p[1] - 2.62) < 0.02 && e0.hud && e0.canopy && e0.f[0] < -0.9, e0.p.map((x) => x.toFixed(2)).join(' '));
   const bx = await p.locator('#gl').boundingBox(); if (!touch) { await p.mouse.move(bx.width / 2, 420); await p.mouse.down(); await p.mouse.move(bx.width / 2 + 200, 420, {steps: 5}); await p.mouse.up(); await p.waitForTimeout(300); const e1 = await eye(); ok('drag right: looks to the right', e1.f[2] < e0.f[2] - 0.4, `${e1.f[2].toFixed(2)}`); await p.keyboard.press('v'); await p.waitForTimeout(300); ok('V again: back to the chase camera', !(await eye()).hud); }
   const fps = await p.evaluate(() => LIVE.fps); ok('at least 45 fps', fps >= 45, fps.toFixed(0)); ok('no console errors', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 300)); await ctx.close();
 }

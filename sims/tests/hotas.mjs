@@ -1,7 +1,7 @@
 // node sims/tests/hotas.mjs [url] : ED's exact stick, throttle and pedals (rig.mjs), flown through the page on the integrated GPU.
 // Flight, devices coming and going, buttons, the setup panel, keyboard only, phone size. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs'; import {DEV, install} from './rig.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage, sizes} from '../../gpu.mjs'; import {DEV, install} from './rig.mjs';
 const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const KT = 0.514444;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
@@ -50,7 +50,7 @@ async function open({w = 1600, h = 900, touch = false, plugged, before, q = 'idl
 
   await ax('stick', 0, 0.06); await p.waitForTimeout(200); ok('a 6% touch of the stick counts as a hand on it', await p.evaluate(() => new Promise((r) => { const t = setInterval(() => { if (LIVE.pilot.io.out.moved) { clearInterval(t); r(true); } }, 1); RIG.axis('stick', 0, 0.09); setTimeout(() => r(false), 600); }))); await ax('stick', 0, 0);
   console.log('--- buttons');
-  await btn('stick', 3); ok('paddle: Raw', await p.evaluate(() => !LIVE.pilot.c.assist)); await btn('stick', 3); ok('paddle: Assist', await p.evaluate(() => LIVE.pilot.c.assist));
+  await btn('stick', 3); ok('paddle: Damped', await p.evaluate(() => !LIVE.pilot.c.assist && LIVE.pilot.c.damp)); await btn('stick', 3); ok('paddle: Raw', await p.evaluate(() => !LIVE.pilot.c.assist && !LIVE.pilot.c.damp)); await btn('stick', 3); ok('paddle: Assist', await p.evaluate(() => LIVE.pilot.c.assist));
   await btn('stick', 2); ok('camera button: study view', await p.locator('[data-view=hero]').getAttribute('aria-pressed') === 'true'); await btn('stick', 2); ok('camera button: chase view', await p.locator('[data-view=chase]').getAttribute('aria-pressed') === 'true');
   await p.waitForTimeout(4000); const az = await p.evaluate(() => LIVE.cam.az); await ax('stick', 9, -1 + 2 * (2 / 7)); await p.waitForTimeout(900); await ax('stick', 9, 3.28571); const az1 = await p.evaluate(() => LIVE.cam.az); ok('hat looks around', Math.abs(az1 - az) > 15, `${(az1 - az).toFixed(0)}°`);
   { // from the pilot's seat: hat up looks up, hat right looks right
@@ -69,7 +69,7 @@ async function open({w = 1600, h = 900, touch = false, plugged, before, q = 'idl
   await btn('throttle', 14); ok('engine button on the ground: engines off', await p.evaluate(() => !LIVE.pilot.c.power));
   ok('no console errors', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 300)); await ctx.close();
 }
-for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
+for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   console.log(`--- setup panel, ${w}x${h}`);
   const {ctx, p, errs, fly, ax, btn} = await open({w, h, touch, plugged: ['throttle']}); const go = async (s) => { if (touch) await p.locator(s).tap(); else await p.locator(s).click(); };
   await fly(); await go('#help'); await go('#su-open'); ok('opens, inside the screen', await p.evaluate(() => { const r = document.querySelector('#setup').getBoundingClientRect(); const bd = document.querySelector('#su-body'); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && bd.scrollWidth <= bd.clientWidth + 1; }));
@@ -91,7 +91,7 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   await p.keyboard.down('w'); ok('W: lifts off', await until(() => LIVE.pilot.s.agl > 2.3)); await p.keyboard.up('w'); await p.waitForTimeout(3500); const a = await st(); await hold('w', 2000); const c = await st(); await p.waitForTimeout(2500); const d = await st(); await p.keyboard.down('Shift'); await hold('w', 2000); const f = await st(); await p.keyboard.up('Shift'); ok('Shift: finer', f.agl - d.agl > 0.1 && f.agl - d.agl < (c.agl - a.agl) * 0.6, `${(c.agl - a.agl).toFixed(1)} m, with Shift ${(f.agl - d.agl).toFixed(1)} m in 2 s`);
   await p.evaluate(() => { let q = LIVE.pilot.s.psi; window.TURN = 0; setInterval(() => { const x = LIVE.pilot.s.psi; TURN += Math.atan2(Math.sin(x - q), Math.cos(x - q)); q = x; }, 30); }); await p.keyboard.down('d'); ok('D: a 360° turn', await until(() => TURN > 6.2)); await p.keyboard.up('d'); await hold('a', 1200); ok('A: turns left', (await st()).r < -0.05); await p.waitForTimeout(1500);
   await p.keyboard.down('ArrowUp'); ok('arrow up: 60 kt', await until(() => LIVE.pilot.s.va > 60 * 0.514444, 45000)); await p.keyboard.up('ArrowUp'); ok('let go: hovers', await until(() => Math.hypot(LIVE.pilot.s.vn, LIVE.pilot.s.ve) < 1, 45000));
-  await p.keyboard.press('q'); ok('Q: Raw', await p.evaluate(() => !LIVE.pilot.c.assist)); await p.keyboard.press('q'); await p.keyboard.press('c'); ok('C: study camera', await p.locator('[data-view=hero]').getAttribute('aria-pressed') === 'true'); await p.keyboard.press('c'); ok('C: chase camera', await p.locator('[data-view=chase]').getAttribute('aria-pressed') === 'true');
+  await p.keyboard.press('q'); await p.keyboard.press('q'); ok('Q twice: Raw', await p.evaluate(() => !LIVE.pilot.c.assist && !LIVE.pilot.c.damp)); await p.keyboard.press('q'); await p.keyboard.press('c'); ok('C: study camera', await p.locator('[data-view=hero]').getAttribute('aria-pressed') === 'true'); await p.keyboard.press('c'); ok('C: chase camera', await p.locator('[data-view=chase]').getAttribute('aria-pressed') === 'true');
   await p.keyboard.press('h'); ok('H: hides the panels', await p.evaluate(() => document.body.classList.contains('clean') && LIVE.pilot.c.assist && !!LIVE.pilot.c.power)); await p.keyboard.press('h');
   await p.keyboard.down('s'); const g = await until(() => LIVE.pilot.s.ground && LIVE.pilot.s.light > 0.9, 60000); await p.waitForTimeout(2000); await p.keyboard.up('s'); ok('S: lands', g && !(await st()).warn); await p.keyboard.press('r'); await p.waitForTimeout(300); ok('R: back to the pad', Math.hypot((await st()).n, (await st()).e) < 0.5);
   ok('no console errors', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 300)); await ctx.close();

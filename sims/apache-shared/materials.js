@@ -3,16 +3,19 @@
 // The hook works in rest coordinates (the geometry's own), so nothing slides when a part moves.
 import * as THREE from 'three';
 import {rng} from '../kit/util.js';
+import {makeScreens} from './cockpit.js';
 
 export const ACCENT = '#ff5a1f';
-const U = {uThermal: {value: 0}, uPower: {value: 0}, uNr: {value: 0}, uSkin: {value: null}, uAccent: {value: new THREE.Color(ACCENT)}};
+const U = {uX: {value: 0}, uThermal: {value: 0}, uPower: {value: 0}, uNr: {value: 0}, uSkin: {value: null}, uAccent: {value: new THREE.Color(ACCENT)}};
 export const UNI = U;
 
 // name: [colour, roughness, metalness, class]. Classes: skin, glass, blade, gear, store (exterior) or in (internal).
 const DEF = {
-  skin: ['#6d6a62', 0.72, 0.0, 'skin'],
-  skin2: ['#615e57', 0.74, 0.0, 'skin'],
-  turret: ['#555550', 0.6, 0.05, 'skin'],
+  skin: ['#6c6a64', 0.72, 0.0, 'skin'],
+  skin2: ['#605e58', 0.74, 0.0, 'skin'],
+  turret: ['#54544e', 0.6, 0.0, 'gear'],
+  void: ['#131416', 0.85, 0.0, 'gear'],
+  seal: ['#a7a8a1', 0.6, 0.0, 'gear'],
   antenna: ['#45443f', 0.66, 0.0, 'skin'],
   blade: ['#4a4845', 0.62, 0.0, 'blade'],
   tyre: ['#1c1d21', 0.9, 0.0, 'gear'],
@@ -31,14 +34,18 @@ const DEF = {
   head: ['#3d3c37', 0.52, 0.35, 'in'],
   line: ['#b7b9b4', 0.45, 0.6, 'in'],
   hose: ['#1f201e', 0.75, 0.0, 'in'],
-  seat: ['#4b4d41', 0.85, 0.0, 'in'],
-  armour: ['#666c5f', 0.6, 0.1, 'in'],
+  cabin: ['#1e1f1f', 0.72, 0.0, 'in'],
+  seat: ['#262724', 0.88, 0.0, 'in'],
+  strap: ['#55564a', 0.85, 0.0, 'in'],
+  armour: ['#3a3c38', 0.6, 0.1, 'in'],
   tank: ['#33342f', 0.8, 0.0, 'in'],
   brass: ['#857a58', 0.5, 0.55, 'in'],
-  screen: ['#0c1712', 0.4, 0.0, 'in'],
+  screen: ['#050807', 0.3, 0.0, 'in'],
 };
 const baseOf = (key) => key.split('|')[0];
-export const matClass = (key) => (['glass', 'lens'].includes(baseOf(key)) ? 'glass' : DEF[baseOf(key)][3]);
+// optics: colour, roughness, metalness
+const OPTIC = {lens: ['#101d4a', 0.06, 0.25], lens2: ['#1b1d16', 0.08, 0.2], mirror: ['#97908a', 0.14, 0.75]};
+export const matClass = (key) => (baseOf(key) === 'glass' || OPTIC[baseOf(key)] ? 'glass' : DEF[baseOf(key)][3]);
 // how warm a material runs at full power in the thermal view
 const HEAT = {engine: 0.55, hot: 1.0, gearbox: 0.42, steel: 0.3, head: 0.12, tyre: 0.02};
 
@@ -210,8 +217,18 @@ const THERMAL = /* glsl */ `#include <opaque_fragment>
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(v * v * 1.05), uThermal);
   }`;
 
+// pulled apart, every piece also leaves its neighbours: aOut holds its way (geo.js)
+const apart = (v) => 'attribute vec4 aOut; uniform float uX;\n' + v.replace('#include <project_vertex>', 'transformed += aOut.xyz * uX;\n#include <project_vertex>');
+const loose = (m, key) => { m.onBeforeCompile = (sh) => {
+  sh.uniforms.uX = U.uX; sh.vertexShader = apart(sh.vertexShader); if (key === 'depth') return;
+  // glass is cold and grey in the thermal view
+  sh.uniforms.uThermal = U.uThermal; sh.fragmentShader = 'uniform float uThermal;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05 + 0.35 * dot(gl_FragColor.rgb, vec3(0.333))), uThermal);');
+}; m.customProgramCacheKey = () => `apart-${key}`; return m; };
+/** The shadows follow the pieces. */
+export const depthMaterial = () => loose(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}), 'depth');
 const WORKTAGS = new Set(['input', 'engine2', 'gears', 'mast', 'tailshaft', 'finshaft']);
 export function makeMaterials({texSize = 4096} = {}) {
+  const screens = makeScreens();
   U.uSkin.value = skinTexture(texSize, texSize <= 1024 ? 1 : 16);
   const cache = new Map();
   // only the skins that open need discard: without it the GPU can skip hidden pixels
@@ -221,7 +238,7 @@ export function makeMaterials({texSize = 4096} = {}) {
     m.userData.u = lite ? lite.userData.u : {uWork: {value: 0}, uDis: {value: 0}, uHeat: {value: HEAT[base] || 0}};
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, m.userData.u);
-      sh.vertexShader = 'varying vec3 vRest; varying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vRN = normal;');
+      sh.vertexShader = 'varying vec3 vRest; varying vec3 vRN;\n' + apart(sh.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vRN = normal;');
       let f = (skin ? '#define SKIN\n' : '') + (lite ? '#define LITE\n' : '') + (dis ? '#define DISSOLVE\n' : '') + (wipe ? '#define WIPE\n' : '') + FRAG_PARS + sh.fragmentShader;
       f = f.replace('#include <map_fragment>', /* glsl */ `
         #ifdef DISSOLVE
@@ -241,7 +258,7 @@ export function makeMaterials({texSize = 4096} = {}) {
       f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uAccent * uWork * 0.42;');
       sh.fragmentShader = f.replace('#include <opaque_fragment>', THERMAL);
     };
-    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}${wipe ? '-wipe' : ''}`;
+    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}${wipe ? '-wipe' : ''}${base === 'screen' ? '-screen' : ''}`;
     return m;
   };
   /** key: 'steel', 'skin|boom' (a cut group) or 'steel|tail' (a work group): same look, its own switch. */
@@ -250,14 +267,16 @@ export function makeMaterials({texSize = 4096} = {}) {
     if (m) return m;
     const base = baseOf(key);
     if (base === 'glass') {
-      m = new THREE.MeshPhysicalMaterial({color: '#3a4042', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.36, envMapIntensity: 1.7, side: THREE.DoubleSide, depthWrite: false});
-    } else if (base === 'lens') {
-      m = new THREE.MeshPhysicalMaterial({color: '#0d1226', roughness: 0.1, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.5, iridescenceIOR: 1.6, envMapIntensity: 1.3});
+      m = new THREE.MeshPhysicalMaterial({color: '#141d24', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.34, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false});
+    } else if (OPTIC[base]) {
+      const [c, r, me] = OPTIC[base];
+      m = new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: me, clearcoat: base === 'mirror' ? 0 : 1, clearcoatRoughness: 0.04, iridescence: base === 'lens' ? 0.7 : 0, iridescenceIOR: 1.7, envMapIntensity: 1.3});
     } else {
       const [c, r, me, cls] = DEF[base];
       m = hook(new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: me, envMapIntensity: 0.75}), base, cls, key);
-      if (base === 'screen') { m.emissive.set('#2f9c62'); m.emissiveIntensity = 0.55; }
+      if (base === 'screen') { m.emissive.set('#ffffff'); m.emissiveMap = screens.tex; m.emissiveIntensity = 0.9; }
     }
+    if (base === 'glass' || OPTIC[base]) loose(m, base === 'glass' ? 'glass' : 'optic');
     m.name = key;
     cache.set(key, m);
     return m;
@@ -269,12 +288,13 @@ export function makeMaterials({texSize = 4096} = {}) {
     let l = lites.get(m); if (l) return l;
     const b = baseOf(m.name);
     if (b === 'glass') l = new THREE.MeshBasicMaterial({color: '#59615f', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false});
-    else if (b === 'lens') l = new THREE.MeshLambertMaterial({color: '#0c1228', emissive: '#04060f'});
-    else { l = hook(new THREE.MeshLambertMaterial({color: m.color, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity}), b, DEF[b][3], m.name, m); }
+    else if (OPTIC[b]) l = new THREE.MeshLambertMaterial({color: b === 'mirror' ? '#77736e' : '#101a3a', emissive: '#04060f'});
+    else { l = hook(new THREE.MeshLambertMaterial({color: m.color, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity}), b, DEF[b][3], m.name, m); }
+    if (b === 'glass' || OPTIC[b]) loose(l, b === 'glass' ? 'glass-lite' : 'optic-lite');
     l.name = m.name; lites.set(m, l); return l;
   };
   return {
-    get, lite,
+    get, lite, screens,
     all: () => [...cache.values()],
     /** Set a uniform on every material of a group tag. */
     set(tag, u, v) {

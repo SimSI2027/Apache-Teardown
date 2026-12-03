@@ -1,11 +1,11 @@
 // node sims/tests/smoke.mjs [url] : every control must change the scene, at 1600x900 and 390x844. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage, sizes} from '../../gpu.mjs';
 const url = process.argv[2] || (await localPage());
 const b = await launch('test');
 let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
-for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
+for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   console.log(`--- ${w}x${h}`);
   const ctx = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1});
   const p = await ctx.newPage(); const errs = [];
@@ -13,7 +13,7 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   await p.goto(`${url}?idle=4`); await p.waitForFunction(() => window.SIM_SHOWN, null, {timeout: 90000});
   const wait = (ms) => p.waitForTimeout(ms);
   // the picture itself: a 64x36 luminance grid of the canvas with the aircraft frozen enough to compare
-  const grid = () => p.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.drawImage(document.querySelector('#gl'), 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; const o = []; for (let i = 0; i < d.length; i += 4) o.push(d[i] + d[i + 1] + d[i + 2]); return o; });
+  const grid = () => p.evaluate(async () => { await new Promise((r) => requestAnimationFrame(r)); const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.drawImage(document.querySelector('#gl'), 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; const o = []; for (let i = 0; i < d.length; i += 4) o.push(d[i] + d[i + 1] + d[i + 2]); return o; });
   const diff = (a, c) => a.reduce((s, v, i) => s + Math.abs(v - c[i]), 0) / a.length / 3;
   await p.waitForFunction(() => LIVE.tour, null, {timeout: 20000}); ok('tour starts by itself', true);
   await p.waitForFunction(() => LIVE.sys === 'nose', null, {timeout: 20000}); ok('tour cursor opens the first part', true);

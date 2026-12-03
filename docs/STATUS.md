@@ -9,6 +9,23 @@
 - Releases v1.0 to v1.5.1 are back with their notes and 11 videos (same sizes). Their dates are now the day of the move.
 - Backup of both repos, the notes and the videos: folder `Apache-Teardown-backup-2026-12-03`, next to this one. It still holds the old history, so it must stay local.
 
+- The live page answers 200 from the new repo, and the privacy check gives 0 hits there.
+
+### Phases 1 to 5, the 45 findings: done
+**Decision:** the phases touch the same files (`main.js`, `fly.js`, `flight.js`), so they are one commit instead of five. `docs/AUDIT.md` lists every finding with its commit and evidence.
+
+- **Explode:** every system has its own path, the skin leaves the frames, and each part leaves its neighbours (moved on the graphics chip, so it costs almost nothing). Leader lines show where parts came from. Ambient occlusion is off while it is apart: the gaps made it noisy.
+- **Nose and cockpit:** rebuilt from the photos, in `nose.js` and `cockpit.js`. The port sensor drum now opens in the cutaway too.
+- **First flight:** 4 steps, worded for the controls you really use. Remembered in the browser.
+- **Guarded buttons:** stopping the engines in the air, and going back to the pad from the air, need a 0.8 s hold (keys, buttons and joystick).
+- **Flight model:** roll 0.83 rad/s² per inch as in the flight data, ground effect matches the formula, the gauge shows real torque, power has its own line. New Damped mode between Assist and Raw.
+- **Feel:** the simulated pilot learnt the softer roll. The joystick curve stays at 40%. A held key now pitches and rolls at about the same rate.
+- **Reduced motion:** no fly-in, and the tour only starts when asked.
+- **Deleted:** 12 sound recordings nothing used. **Added:** an MIT licence for the repo, as both kits it builds on use.
+
+### Found on the way
+- **WebKit (Safari's engine) drew only the aircraft's shading, not the aircraft.** Cause: the page asked the browser to keep the canvas between frames, and WebKit then breaks anti-aliased pictures. The page never needed it. Fixed; the tests now read the picture in the frame it was drawn.
+
 ## Run of 2026-12-03, final audit
 Report only, no code changed. 45 findings, ranked, with the 5 best changes at the top: `docs/AUDIT.md`.
 All existing tests pass live on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`.

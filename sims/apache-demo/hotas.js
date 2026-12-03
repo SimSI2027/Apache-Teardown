@@ -12,10 +12,10 @@ export const FN = {
   brkL: {name: 'Left wheel brake', kind: 'end', dz: 0.06, curve: 0},
   brkR: {name: 'Right wheel brake', kind: 'end', dz: 0.06, curve: 0},
 };
-export const BTN = {power: 'Engines on or off', assist: 'Assist or Raw', reset: 'Back to the pad', cam: 'Chase or study camera', look: 'Look around (hat)'};
+export const BTN = {power: 'Engines on or off', assist: 'Assist, Damped or Raw', trim: 'Trim the stick', reset: 'Back to the pad', cam: 'Chase or study camera', look: 'Look around (hat)'};
 
 // what each device's axes and buttons do at first. a: axes, b: buttons, hat: axis of the hat, trigger: never used.
-const STICK = {dz: 0.01, a: {lat: 0, lon: 1}, b: {assist: 3, reset: 4, cam: 2}, hat: 9, trigger: [0, 5]};
+const STICK = {dz: 0.01, a: {lat: 0, lon: 1}, b: {assist: 3, reset: 4, cam: 2, trim: 6}, hat: 9, trigger: [0, 5]};
 const PEDALS = {a: {ped: 2, brkR: 0, brkL: 1}, b: {}};
 const KNOWN = {
   '044f:0402': STICK, '044f:0403': {...STICK, b: {}}, // Warthog stick, F/A-18 grip

@@ -123,13 +123,10 @@ for (const arg of names) {
       if (/^main-/.test(path.basename(f.path))) entry = path.basename(f.path); // the entry; chunks (sound, shared) are named for what they hold
     }
     if (!entry) throw new Error('split build: no entry file');
-    const own = (weight) => {
-      const f = `jetbrains-mono-${weight}.woff2`;
-      fs.copyFileSync(path.join(DEPS, `@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff2`), path.join(APP, f));
-      return `@font-face{font-family:'JetBrains Mono';font-weight:${weight};font-style:normal;font-display:swap;src:url(app/${f}) format('woff2');}`;
-    };
     fs.copyFileSync(path.join(DEPS, '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'), path.join(APP, 'inter-var.woff2'));
-    fonts = [400, 600, 700].map(own).join('\n') + `\n@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:swap;src:url(app/inter-var.woff2) format('woff2');}`;
+    fonts = `@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:swap;src:url(app/inter-var.woff2) format('woff2');}`;
+    // what the page ships from others, with their own notices (the bundler strips comments)
+    fs.writeFileSync(path.join(APP, 'licences.txt'), ['Third-party software and fonts in this page', ...[['three.js', 'three'], ['Inter (font)', '@fontsource-variable/inter']].map(([n, d]) => `${'='.repeat(72)}\n${n}\n${'='.repeat(72)}\n\n${fs.readFileSync(path.join(DEPS, d, 'LICENSE'), 'utf8').trim()}`), ...['teardown', 'cutaway'].map((n) => `${'='.repeat(72)}\n${n} (the kit this page is built with)\n${'='.repeat(72)}\n\n${fs.readFileSync(path.join(HERE, '../licenses', `${n}-LICENSE.txt`), 'utf8').trim()}`)].join('\n\n') + '\n');
   } else js = res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
   const css = fs.existsSync(path.join(dir, 'style.css')) ? fs.readFileSync(path.join(dir, 'style.css'), 'utf8') : '';
   const html = `<!doctype html>
@@ -140,14 +137,14 @@ for (const arg of names) {
 <title>${name}</title>
 ${split ? '<link rel="icon" href="data:,">\n' : ''}<style>
 ${fonts}
-${KIT_CSS}
+${split ? '*{box-sizing:border-box}html,body{margin:0;height:100%}' : KIT_CSS}
 ${css}
 </style>
 </head>
 <body>
 <div id="app"></div>
-${split ? `<div id="load" role="status"><b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span>Loading</span></div>
-<script type="module" src="app/${entry}"></script>` : `<script type="module">
+${split ? '<noscript><p style="position:fixed;inset:0;z-index:30;display:grid;place-content:center;margin:0;padding:24px;background:#f1f2f0;font-family:system-ui,sans-serif">This page needs JavaScript to draw the aircraft.</p></noscript>\n' : ''}${split ? `<div id="load" role="status"><b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span>Loading</span></div>
+<script type="module" src="app/${entry}" onerror="document.querySelector('#load span').textContent='The page could not load. Check the connection and reload.'"></script>` : `<script type="module">
 ${js}
 </script>`}
 </body>

@@ -162,8 +162,13 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Weight | 14,667 lb | [TM4201], the same as section 3 |
 | Moments of inertia, roll / pitch / yaw | 6,852 / 37,961 / 38,260 slug ft² | AH-64A [TM108863] table 1 |
 | Lift | blade element plus momentum theory; the air pulled through the disc is a state | CALC, same rotor numbers as section 3 |
-| Ground effect | 1 - (R / 4z)², fading with speed | Cheeseman and Bennett's formula |
+| Ground effect | the same thrust for 1 - (R / 4z)² of the induced power, fading with speed | Cheeseman and Bennett's formula; the model matches it within 0.001 at 4.6, 6 and 9 m |
 | Body moment per radian of disc tilt | 263,000 N m | CALC from M_lon, X_lon and the pitch inertia [TM108863] table 5 |
+| Roll moment per radian of disc tilt | 168,000 N m | CALC from L_lat, X_lon and the roll inertia [TM108863] table 5: 0.83 rad/s² per inch of stick |
+| Cross-effects | pitching rolls it, 1.04 per s; rolling pitches it, -0.23 per s | the two between pitch and roll [TM108863] table 5 |
+| Torque gauge | torque at the rotor / torque at 2,828 hp and 100% rpm | CALC. Power has its own line |
+| Damped mode | up to 20% of pitch, 10% of roll and 10% of pedal against every rotation | approx.; our own simple damper |
+| Trim | your hand's position becomes the stick's middle | |
 | Damping in roll / pitch / yaw, hover | -1.83 / -0.42 / -0.27 per s | flight data [TM108863] table 5 |
 | The same at 60 kt | -3.68 / -1.12 / -0.48 per s | mean of two models [TM108863] table 6 |
 | Control delays | 0.06 to 0.12 s | [TM108863] table 5 |
@@ -194,18 +199,19 @@ Checks against published numbers:
 | Collective in the hover | 61.9% | 63% |
 | Collective at 20 kt | 57.9% | about 57% |
 | Collective at 60 kt | 45.7% | about 45% |
-| Hover attitude in Assist | 5.4° up, 3.0° left | 5.5° up, 2.2° left |
+| Hover attitude in Assist | 5.3° up, 2.0° left | 5.5° up, 2.2° left |
+| Roll after half a second, one inch of stick | 13.0°/s | 13.0°/s from the flight derivatives |
 | Attitude at 60 kt, trimmed | 1.9° up (60.4 kt, averaged over 18 s with wind) | 1.9° up |
-| Yaw after 2 s with the pedals centred | 22°/s | 24°/s from the flight derivatives |
+| Yaw after 2 s with the pedals centred | 22.2°/s | 23.6°/s from the flight derivatives |
 
-Engines off: from 70 kt, 720 ft Assist touches down at 0.5 m/s and 37 kt. From a hover between about 15 and 800 ft it lands hard: there is no speed to trade and too little height to gain any. Real helicopters have such a zone too; its size here is the model's, not a published chart.
+Engines off: from 70 kt, 720 ft Assist touches down at 0.7 m/s and 37 kt. From a hover between about 15 and 800 ft it lands hard: there is no speed to trade and too little height to gain any. Real helicopters have such a zone too; its size here is the model's, not a published chart.
 
 Challenges (all limits and weights invented): the hover box is a 3 m cube for the centre of gravity, wheels 10 ft over the pad, 30 s without leaving it; the score is 100 less the mean distance from the middle. The landing starts 98 m away at 66 ft: 50 points for distance (0 at 7 m), 30 for sink rate (0 at 2.4 m/s), 20 for heading (0 at 30° off).
 
 Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.
 The Apache has wheels, not skids: two main wheels and a tail wheel. The parking brake is on unless a visitor with toe brakes lets it off; then the wheels roll (2% drag, approx.), each main wheel has its own brake and the tail wheel swivels.
 With a real throttle lever in Assist, the lever is the collective and Assist adds or takes at most 4% (invented) to damp the climb and hold the height.
-Assist is our own simple stability system, not the aircraft's. Raw switches it off.
+Assist is our own simple stability system, not the aircraft's. Damped gives direct controls with every rotation slowed, the closest of the three to how the real aircraft is flown. Raw has no help at all.
 
 ## Sources
 

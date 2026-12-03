@@ -56,18 +56,22 @@ One control at a time, each held until it was recorded (`node sims/tools/guided.
 
 ## 3. Feel
 
-`node sims/tests/feel.mjs`: a simulated pilot (sees 0.2 s late, hand takes 0.12 s, trembles) hovers for 90 s in Raw through the real input code.
+`node sims/tests/feel.mjs`: a simulated pilot (sees 0.2 s late, hand takes 0.12 s, trembles) hovers for 90 s through the real input code. Measured again after roll was matched to the flight data, with a pilot who has learnt the softer roll.
 
-| Cyclic curve, dead zone | Hand trembles 1% | 2% | 4% | 8% |
-|---|---|---|---|---|
-| 0%, 1% | 1.3°/s | 2.2 | 4.2 | 7.6 |
-| 35%, 1% | 1.6°/s | 1.7 | 3.6 | 5.3 |
-| 50%, 1% | 1.6°/s | 1.6 | 3.2 | 4.4 |
-| 35%, 6% | 2.0°/s | | | |
+| Mode | Cyclic curve | Hand trembles 1% | 2% | 4% | 8% |
+|---|---|---|---|---|---|
+| Raw | 0% | 0.7°/s | 1.5 | 3.3 | 5.8 |
+| Raw | **40%** | 0.5°/s | 0.9 | 2.0 | 4.3 |
+| Raw | 60% | 0.4°/s | 0.7 | 1.4 | 3.0 |
+| Damped | 0% | 0.4°/s | 0.9 | 2.0 | 4.4 |
+| Damped | **40%** | 0.3°/s | 0.5 | 1.2 | 2.7 |
 
 (roll and pitch rate, lower is calmer)
 
-- A wide dead zone is worse than a small one: the hand has to jump across it. Warthog stick: 1%, other sticks 3%.
-- Cyclic curve 40%: calmer with a rough hand, nearly the same with a steady one. Full stick is still full control.
+- Cyclic curve 40%, as before. 60% is calmer still, but the last third of the stick then does most of the work.
+- Dead zone: 1% on the Warthog stick, 3% on others. A wider one gains little and the stick feels loose.
+- Damped wants a firmer stick than Raw and is the calmer of the two.
+- Keyboard: a held key pushes the stick further in pitch than in roll (Raw 65% and 35%, Damped 80% and 45%), because the Apache rolls about three times as fast as it pitches.
+- **Trim:** stick button 7 (index 6), T or the Trim button makes the stick's current position its middle. Press it again in the middle to clear it.
 - Pedals: dead zone 5%, curve 20%, and the middle value of the last 0.12 s. With ED's recorded ±0.1 of noise the nose moves at about 1°/s.
 - Collective: the lever's position, with a 30% curve so the middle of the travel, where it hovers, is finer.

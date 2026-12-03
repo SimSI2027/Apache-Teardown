@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {ex
 import {DIST, PYTHON} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 // seen on purpose: the rotor system, what the cockpit glass shows (seats, panels, side walls, and the far inner wall of the tub, hull_tub), the gun, gear steel, and parts that hang outside
 // the drawing uses each material's own face culling, as the page does, so a flipped face shows up as a leak
-const FINE = /^(hub|arm|damper|link|derot|swash|mast|radar|radome|tailMast|tail|tblade|seat_|panel_|screenWall|sidewall|bulkhead|hull_tub|controls|gun|gear|tailGear|blade|turret|pnvs|optics|canopy|exh|nac|ngb|eng|roofFit|fittings|stab|wing|belly|lamps|\()/;
+const FINE = /^(hub|arm|damper|link|derot|swash|mast|radar|radome|tailMast|tail|tblade|seat_|panel_|screenWall|sidewall|bulkhead|hull_tub|controls|gun|gear|tailGear|blade|turret|pnvs|optics|canopy|cockpitFront|exh|nac|ngb|eng|roofFit|fittings|stab|wing|belly|lamps|\()/;
 const LIM = +(process.env.LEAK_PX || 4);
 const b = await launch('test');
 const p = await b.newPage({viewport: {width: 1600, height: 900}}); await p.goto(pathToFileURL(path.join(DIST, 'apache-lab.html')).href); await p.waitForFunction(() => window.LAB?.ready);

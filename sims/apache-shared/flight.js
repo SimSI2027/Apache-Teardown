@@ -20,6 +20,8 @@ export const F = {
   tiltIn: 1.483 / 32.174, // disc tilt, rad per inch of stick [TM108863 X_lon]
   stickIn: 4.5, // inches from the middle to the stop, approx.
   mBeta: (0.2353 / (1.483 / 32.174)) * 37961 * SLUG, // N m of body moment per radian of disc tilt [M_lon / X_lon x Iyy]
+  mRoll: (0.8341 / (1.483 / 32.174)) * 6852 * SLUG, // the same for roll [L_lat / X_lon x Ixx]
+  Lq: 1.04, Mp: -0.2272, // per second: pitching rolls it, rolling pitches it. The two cross-effects between pitch and roll [TM108863 table 5]
   lagLon: 0.0883, lagLat: 0.1206, lagPed: 0.0795, lagCol: 0.0611, // s [TM108863]
   // damping and stability per second, in the hover and at 60 kt
   Mq: [-0.4192, -1.12], Lp: [-1.828, -3.68], Nr: [-0.2702, -0.482], Nv: [0.003008 / FT, 0.0063 / FT], Lv: [-0.004247 / FT, -0.0097 / FT], Mu: 8.443e-4 / FT, Xu: -0.02,
@@ -40,12 +42,14 @@ export const F = {
   // V sink that raises it; H, F hold-off; DEC, O, Z braking curve; FF, GP, GI its lever law; KP, KI, KD, NG, NF rotor speed law and its targets
   glide: 36, auto: {A: 6.4, B: 5.9, C: 12.4, U: 12.9, P: 22, DEC: 5.7, H: 8, F: 5, FF: 18.5, GP: 9, GI: 148, L: 5.5, O: 1.7, V: 38, Z: 1.27, FH: 34.5, FW: 5, NF: 0.86, KP: 171, KI: 34.5, KD: 50, NG: 1.04},
   ngIdle: 0.63, ngStart: 1.9, ngUp: 0.5, ngDown: 5.5, // engine core speed: idle share, and lags in s for starting, spooling up and running down, approx.
+  damp: {q: 1.5, p: 0.6, r: 1.1, lon: 0.2, lat: 0.1, ped: 0.1}, // Damped: share of full control per rad/s, and how much it may use, approx.
   trim: 4, // % of collective that Assist may add to or take from a real lever, invented
   roll: 0.02, grip: 0.7, // wheels: rolling drag and brake or sideways grip, as shares of the load, approx.
   hardLanding: 2.4, // m/s of sink at touchdown that brings up the warning, approx.
   wind: 1.8, gust: 0.9, // m/s, invented: enough to see it drift
 };
-F.trimTr = (-tail0() * F.finH) / F.mBeta; // the stick's middle is the hover trim: the disc leans left against the tail rotor
+F.ratingQ = (K.ratingHp * HP) / om0; // N m at the rotor, the transmission's rating at 100% rpm
+F.trimTr = (-tail0() * F.finH) / F.mRoll; // the stick's middle is the hover trim: the disc leans left against the tail rotor
 function tail0() { return qHover / F.arm; }
 const load = F.wheels.map(([x]) => (x > 0 ? (9.5 / 10.59) / 2 : 1.09 / 10.59) * K.weight);
 const spring = load.map((w) => w / F.strut);
@@ -69,8 +73,9 @@ export const parked = (o = {}) => ({
 /** In the air with the rotor at speed, near trim: the start of a challenge or a test. */
 export const flyingState = (o = {}) => parked({om: F.om0, start: 1, qe: 45000, ng: 0.85, ground: 0, light: 0, h: F.cgH + F.strut + (o.agl ?? 15), agl: 15, coll: 62, collL: 62, lam: 0.057, th: F.attHover, tf: 0, ped: F.pedalHover / F.pedalIn, thrust: K.weight, mq: qHover, tail: tail0(), ph: -3 * D, ...o, sas: {...parked().sas, ic: o.coll ?? 62, psi: o.psi ?? 0, ...o.sas}});
 /** Controls: coll 0..100 (Raw), climb -1..1 (Assist), lon forward +, lat right +, ped right +, all -1..1. power: engines on.
+ *  assist: the stability system flies. damp, without assist: direct controls with the rates damped. Neither: nothing helps.
  *  lever 0..100: a real lever is on the collective, its position counts in Assist too. brk [left, right] 0..1: wheel brakes; null: parking brake on. */
-export const hands = (o = {}) => ({coll: 0, lever: null, brk: null, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, wind: 1, ...o});
+export const hands = (o = {}) => ({coll: 0, lever: null, brk: null, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, damp: false, wind: 1, ...o});
 
 /** Vortex ring state: where it is, and how much more air the rotor must push there than momentum theory says. Speeds as multiples of the hover inflow v_h
  *  (12.6 m/s here), climb positive. Boundary points D, N, X, E and M from Johnson, NASA/TP-2005-213477, tables 3 and 4. */
@@ -95,7 +100,8 @@ function rotor(om, collPct, lam, vx, vy, vUp, hub, vrs) {
   // ground effect (Cheeseman and Bennett), fading with speed
   const k = (K.R / (4 * Math.max(hub, 2.5))) ** 2 / (1 + (mu / Math.max(lh, 0.01)) ** 2);
   const ring = ringOf(muz / Math.max(lh, 0.012), mu / Math.max(lh, 0.012));
-  const want = (ct / (2 * flow)) * (1 - k) + vrs * (ring.more * lh + F.swallow * Math.max(0, theta - 0.8 * K.hoverPitch * D)); // in the ring, pulling more pitch mostly feeds the ring [FAA]
+  // the same thrust needs 1 - k of the induced flow. The flow feeds back on itself in the hover, where the factor has to count twice
+  const want = (ct / (2 * flow)) * (1 - k) ** 2 + vrs * (ring.more * lh + F.swallow * Math.max(0, theta - 0.8 * K.hoverPitch * D)); // in the ring, pulling more pitch mostly feeds the ring [FAA]
   const tau = 0.212 / (Math.max(flow, 0.03) * Math.max(om, 6)); // s, dynamic inflow
   const q = K.rho * area * (om * K.R) ** 2;
   const cq = 1.16e-4 * (1 + 4.65 * mu * mu) + 1.475 * ct * lam + ct * muz;
@@ -130,7 +136,7 @@ function assist(s, c, dt, air) {
   // in the air, or nearly: hold the attitude. Still heavy on the wheels: keep the thrust upright and cancel the tail rotor's push.
   const air1 = 1 - smooth(0.12, 0.5, s.light);
   const tf = lerp(s.th - F.attHover + 0.4 * s.q, -(6.2 * (thC - s.th) - 3.6 * s.q) * (F.Iyy / F.mBeta), air1);
-  const tr = lerp(trimRoll - 0.5 * s.ph - 0.25 * s.p, (9 * (phC - s.ph) - 3.4 * s.p) * (F.Ixx / F.mBeta), air1);
+  const tr = lerp(trimRoll - 0.5 * s.ph - 0.25 * s.p, (9 * (phC - s.ph) - 3.4 * s.p) * (F.Ixx / F.mRoll), air1);
   const lon = clamp(tf / (F.tiltIn * F.stickIn), -1, 1); const lat = clamp((tr - F.trimTr) / (F.tiltIn * F.stickIn), -1, 1);
   // pedals: yaw rate, then heading hold. Banked turns bring the nose round.
   const turn = (G * Math.tan(s.ph - trimRoll) / Math.max(u, 9)) * fast * smooth(2 * D, 5 * D, Math.abs(s.ph - trimRoll));
@@ -190,6 +196,8 @@ export function step(s, c, dt) {
   const shaftQ = s.mq ?? 0;
   let lon = c.lon; let lat = c.lat; let pdl = c.ped; let coll = c.coll; let sas = s.sas;
   if (c.assist) { const base = shaftQ - F.arm * (tailOf(0) + finY) + F.Izz * (at(F.Nv) * v); const o = assist(s, c, dt, {tail: s.tail ?? 0, fin: finY, yaw: base}); ({lon, lat, coll, sas} = o); pdl = o.ped; } else sas = {...s.sas, uc: 0, vc: 0, iu: 0, iv: 0, psi: s.psi, hold: null, alt: null, ic: s.coll};
+  // Damped: your hands move the controls, the system only adds a little against every rotation
+  if (!c.assist && c.damp && !s.ground) { const d = F.damp; const add = (k, v, m) => clamp(k * v, -m, m); lon += add(d.q, s.q, d.lon); lat -= add(d.p, s.p, d.lat); pdl -= add(d.r, s.r, d.ped); }
   // the lever stays down on the ground until the rotor is up to 90%
   if (s.ground && nr < 0.9) coll = 0;
   const quick = c.power ? 60 : 140; coll = s.coll + clamp(coll - s.coll, -quick * dt, quick * dt); // % per second
@@ -227,8 +235,8 @@ export function step(s, c, dt) {
   let fx = m.thrust * up[0] + drag(F.flat) * u + F.mass * F.Xu * u * nr;
   let fy = m.thrust * up[1] + drag(F.side) * v + tail + finY;
   let fz = m.thrust * up[2] + drag(F.top) * dn;
-  let L = F.mBeta * tr * (m.thrust / K.weight) + F.Ixx * (at(F.Lp) * s.p + at(F.Lv) * v) * nr + tail * F.finH;
-  let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * at(F.Mq) * s.q * nr + F.stabM * u * Math.abs(u);
+  let L = F.mRoll * tr * (m.thrust / K.weight) + F.Ixx * (at(F.Lp) * s.p + at(F.Lv) * v + F.Lq * s.q) * nr + tail * F.finH;
+  let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * (at(F.Mq) * s.q + F.Mp * s.p) * nr + F.stabM * u * Math.abs(u);
   let N = m.torque - F.arm * (tail + finY) + F.Izz * (at(F.Nr) * s.r + at(F.Nv) * v);
 
   if (vrs > 0.01) { const w0 = vrs * F.shudder; L += w0 * F.Ixx * Math.sin(t * 13.1); M += w0 * 0.6 * F.Iyy * Math.sin(t * 10.3 + 1); fz += w0 * 0.5 * F.mass * Math.sin(t * 16.7 + 2); } // unsteady air: it shakes
@@ -265,7 +273,7 @@ export function step(s, c, dt) {
   const psi = wrap(s.psi + ((sph * q + cph * r) / cth) * dt);
 
   // ---- limits: a warning or a stop, nothing breaks
-  const ground = touch ? 1 : 0; const power = qe * s.om; const torque = (power / HP / K.ratingHp) * 100;
+  const ground = touch ? 1 : 0; const power = qe * s.om; const torque = (qe / F.ratingQ) * 100; // real torque: a slow rotor carries more of it for the same power
   let land = Math.max(0, s.land - dt); let warn = ''; let stop = '';
   if (ground && !s.ground && s.vh < -F.hardLanding) land = 6;
   if (Math.abs(ph) > 70 * D || Math.abs(th) > 55 * D) stop = 'Too steep. Flight paused.';

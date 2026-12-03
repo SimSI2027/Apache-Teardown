@@ -14,3 +14,20 @@ Grade every line yes / partial / no against the pictures in `ref/`, never from m
 10. **Mechanism in 2 levels.** The big parts in SPEC section 4 plus about 260 small ones, each attached at both ends. Never dots, never parts floating off their mounts.
 11. **Colour means something.** Bay primer, turquoise gearboxes, yellow wiring, bare-metal engines. Orange #ff5a1f only on the part that is working now, clearly more saturated than the yellow wiring. Never orange on internals at rest.
 12. **Density.** Internals visible in at least 0.18 of the aircraft's bounding box (the cutaway drawing: 0.23) and at least 0.59 of its silhouette (the drawing: 0.74), blades and stores left out, measured from the drawing's viewpoint. At 900 px wide it reads as dense as the drawing.
+
+## Last grading, 2026-12-03 (`review/roundp6`)
+
+| Line | Grade | Against the pictures |
+|---|---|---|
+| 1 View | yes | |
+| 2 Proportions | yes | worst 2.7%, side outline 0.914, front 0.909 |
+| 3 Nose | yes | was the weakest part: drum with two windows, pilot's sensor box above |
+| 4 Canopy | yes | 7 flat panes, seats visible |
+| 5 Engines | yes | |
+| 6 Rotor head | yes | |
+| 7 Tail rotor | yes | |
+| 8 Skin | yes | saturation 0.11 to 0.13, like the photos |
+| 9 Openings | yes | the port sensor drum now opens too |
+| 10 Mechanism | yes | |
+| 11 Colour | yes | |
+| 12 Density | yes | 0.198 of the box (needs 0.18), 0.758 of the silhouette (needs 0.59). The stricter target of 0.21 is still missed: the silhouette fills only 0.26 of its box |

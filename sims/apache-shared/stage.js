@@ -16,7 +16,7 @@ const NIGHT = new THREE.Color('#0b0d0e');
 
 export function createStage({canvas, texSize = 4096, samples = 4, low = false}) {
   GEO.low = low;
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: false,  powerPreference: 'high-performance'});
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.debug.checkShaderErrors = false;
@@ -25,7 +25,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   const scene = new THREE.Scene();
   scene.background = PAPER.clone();
   const camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.3, 160);
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples}));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples, resolveDepthBuffer: false})); // nothing reads that depth, and WebKit breaks the target when it is copied
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, camera, 4, 4);
   gtao.output = GTAOPass.OUTPUT.Default;
@@ -38,14 +38,15 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   const before = new Hook(() => {
     hidden.length = 0;
     const hide = (o) => { if (o.visible) { o.visible = false; hidden.push(o); } };
-    hide(floor); hide(shade); hide(craft.blur); for (const o of ground.hide) hide(o);
+    hide(floor); hide(shade); hide(craft.blur); hide(craft.leaders.o); for (const o of ground.hide) hide(o);
     for (const m of craft.meshes) if (m.userData.cls === 'glass' || (m.material.userData.u && m.material.userData.u.uDis.value > 0.25)) hide(m);
   });
   const after = new Hook(() => { for (const o of hidden) o.visible = true; });
   composer.addPass(before); composer.addPass(gtao); composer.addPass(after);
   composer.addPass(new OutputPass());
 
-  {
+  // the reflections live on the graphics chip only: when the browser drops and restores it, they are drawn again
+  const makeEnv = () => {
     const env = new THREE.Scene();
     env.background = new THREE.Color('#cfd3d4');
     const box = (w, h, pos, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(1, 1, 1).multiplyScalar(k), side: THREE.DoubleSide})); m.position.copy(pos); m.lookAt(0, 0, 0); env.add(m); };
@@ -55,7 +56,8 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     scene.environment = pm.fromScene(env, 0.02).texture;
     scene.environmentIntensity = 0.62;
     pm.dispose();
-  }
+  };
+  makeEnv(); canvas.addEventListener('webglcontextrestored', makeEnv);
   const SUN = new V3(-0.42, 0.8, 0.5).normalize();
   const sun = new THREE.DirectionalLight('#fffaf4', 3.0);
   sun.castShadow = true;
@@ -141,7 +143,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     floorMat.uniforms.uInk.value.set('#b9beba').lerp(new THREE.Color('#22282a'), th);
     shade.material.opacity = (0.5 + 0.12 * fly) * (1 - th) * (1 - 0.6 * (view.xray || 0));
     // the shadow box: tight on the hull, wider when everything flies apart
-    const ext = 8.5 + 4 * (view.explode || 0);
+    const ext = 8.5 + 5 * (view.explode || 0);
     const s = sun.shadow.camera;
     if (s.right !== ext) { Object.assign(s, {left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 60}); s.updateProjectionMatrix(); }
     const far = fly ? 60 + f.y * 1.4 : 60; if (Math.abs(s.far - far) > 4 || (!fly && s.far !== 60)) { s.far = far; s.updateProjectionMatrix(); }
@@ -157,7 +159,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     sun.target.position.set(f.x + 1, fly ? f.y + 1 : Math.min(f.y, 6) * 0.5 + 1, f.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 28);
     sun.target.updateMatrixWorld();
-    gtao.enabled = ao && th < 0.5 && (view.xray || 0) < 0.02 && !view.solo;
+    gtao.blendIntensity = 0.9 * (1 - Math.min(1, (view.explode || 0) * 8)); gtao.enabled = ao && (view.explode || 0) < 0.125 && th < 0.5 && (view.xray || 0) < 0.02 && !view.solo;
     renderer.shadowMap.needsUpdate = tick++ % shadowEvery === 0;
     composer.render();
   };

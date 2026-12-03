@@ -97,22 +97,30 @@ export const smallCount = () => SMALL;
 export const GEO = {low: false};
 
 export class Part {
-  constructor(name) { this.name = name; this.items = new Map(); this.side = 1; }
+  constructor(name) { this.name = name; this.items = new Map(); this.side = 1; this.bits = []; this.bit = null; }
+  /** Everything added inside f is one piece when the aircraft is pulled apart. */
+  one(f) { const out = this.bit; this.bit = out || this.newBit(); f(); this.bit = out; return this; }
+  newBit() { const b = {lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9]}; this.bits.push(b); return b; }
+  /** Everything in this part opens with one cut group. */
+  tag(t) { this.items = new Map([...this.items].map(([k, a]) => [`${k.split('|')[0]}|${t}`, a])); return this; }
   n(family, k = 1) { SMALL[family] = (SMALL[family] || 0) + k; return this; }
   add(geo, mat, m) {
     let g = geo;
     if (m) { g = geo.clone(); g.applyMatrix4(m); }
     if (!g.attributes.normal) g.computeVertexNormals();
     let a = this.items.get(mat);
-    if (!a) this.items.set(mat, (a = {pos: [], nor: [], idx: []}));
+    if (!a) this.items.set(mat, (a = {pos: [], nor: [], idx: [], own: []}));
     const base = a.pos.length / 3;
     const p = g.attributes.position.array;
+    if (mat === 'screen') (a.uv ??= []).push(...g.attributes.uv.array);
     const q = g.attributes.normal.array;
     const mz = this.side;
     for (let i = 0; i < p.length; i += 3) {
       a.pos.push(p[i], p[i + 1], p[i + 2] * mz);
       a.nor.push(q[i], q[i + 1], q[i + 2] * mz);
     }
+    const bit = this.bit || this.newBit(); a.own.push([base, p.length / 3, bit]);
+    for (let i = base * 3; i < a.pos.length; i += 3) for (let c = 0; c < 3; c++) { const q = a.pos[i + c]; if (q < bit.lo[c]) bit.lo[c] = q; if (q > bit.hi[c]) bit.hi[c] = q; }
     const flip = mz < 0 !== (m ? m.determinant() < 0 : false);
     const i0 = a.idx.length; let lo = [1e9, 1e9, 1e9]; let hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < p.length; i += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[i + c]); hi[c] = Math.max(hi[c], p[i + c]); }
@@ -160,11 +168,7 @@ export class Part {
     if (GEO.low) return this;
     const q = new Q().setFromUnitVectors(UP, dir.clone().normalize());
     const g = new THREE.CylinderGeometry(r, r, h, 6);
-    for (let i = 0; i < n; i++) {
-      const a = a0 + (i / n) * Math.PI * 2;
-      this.add(g, mat, new M4().compose(V(Math.cos(a) * R, h / 2, Math.sin(a) * R).applyQuaternion(q).add(o), q, V(1, 1, 1)));
-    }
-    return this;
+    return this.one(() => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; this.add(g, mat, new M4().compose(V(Math.cos(a) * R, h / 2, Math.sin(a) * R).applyQuaternion(q).add(o), q, V(1, 1, 1))); } });
   }
   /** Spur (or, with cone < 1, bevel) gear: teeth on a disc, axis `dir`. */
   gear(mat, o, dir, R, teeth, w, cone = 1, bore = 0.3) {
@@ -191,7 +195,8 @@ export class Part {
     return this.add(g, mat);
   }
   /** A thick skin panel cut from a surface fn(u, v): outside, inside and rim. flip when du x dv points inwards. */
-  shell(outer, inner, fn, u0, u1, nu, v0, v1, nv, t, flip = false, rim = inner) {
+  shell(...a) { return this.one(() => this.skin(...a)); }
+  skin(outer, inner, fn, u0, u1, nu, v0, v1, nv, t, flip = false, rim = inner) {
     const P = [];
     const N = [];
     const eps = 2e-3;
@@ -297,8 +302,7 @@ export class Part {
       if (c.dot(V(p.x, (fn(u, 0).y + fn(u, 1).y) / 2, 0).sub(p)) < 0) c.negate();
       pts.push(p.addScaledVector(c, inset));
     }
-    for (let i = 0; i < n; i++) this.cyl(mat, pts[i], pts[i + 1], w * 0.7, w * 0.7, 4, true);
-    return this;
+    return this.one(() => { for (let i = 0; i < n; i++) this.cyl(mat, pts[i], pts[i + 1], w * 0.7, w * 0.7, 4, true); });
   }
 }
 
@@ -332,8 +336,24 @@ function crease(g, lim) {
   return f;
 }
 
+/** Where each piece of a part goes when everything is pulled apart: off the skin it sits on, or away from its neighbours. Metres, at most REACH. */
+export const REACH = 0.64;
+function scatter(part) {
+  const B = part.bits; if (!B.length) return; const lo = [1e9, 1e9, 1e9]; const hi = [-1e9, -1e9, -1e9]; let big = 0; let mother = null;
+  for (const b of B) { b.c = [0, 1, 2].map((i) => (b.lo[i] + b.hi[i]) / 2); b.r = Math.hypot(...[0, 1, 2].map((i) => b.hi[i] - b.lo[i])); if (b.r > big) { big = b.r; mother = b; } for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], b.lo[i]); hi[i] = Math.max(hi[i], b.hi[i]); } }
+  const c = [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2); const ext = Math.max(...[0, 1, 2].map((i) => hi[i] - lo[i])); const skin = [...part.items.keys()].some((k) => /^skin/.test(k)) && big > ext * 0.55; const k = Math.min(0.55, 0.6 / ext);
+  B.forEach((b, j) => {
+    let d;
+    if (skin) { // what is fixed to a skin panel lifts off it, small things further
+      if (b === mother || b.r > big * 0.6) d = [0, 0, 0];
+      else { const n = Math.abs(c[2]) > 0.12 ? [0, 0, Math.sign(c[2])] : [0, c[1] > 1.6 ? 1 : -1, 0]; const a = 0.16 + 0.2 * clamp(1 - b.r / 0.4) + 0.05 * ((j * 0.618) % 1); d = n.map((v) => v * a); }
+    } else d = [0, 1, 2].map((i) => (b.c[i] - c[i]) * k);
+    const l = Math.hypot(...d); b.d = l > REACH ? d.map((v) => (v * REACH) / l) : d;
+  });
+}
 /** Bake a Part into one mesh per material. mats: key → material. */
 export function bake(part, mats) {
+  scatter(part);
   const g = new THREE.Group();
   g.name = part.name;
   for (const [key, a] of part.items) {
@@ -341,6 +361,9 @@ export function bake(part, mats) {
     const ps = (a.pieces || []).slice().sort((x, y) => y[0] - x[0]);
     const idx = []; const lod = []; for (const [r, s, n] of ps) { for (let i = s; i < s + n; i++) idx.push(a.idx[i]); lod.push([r, idx.length]); }
     const geo = geoOf(a.pos, a.nor, new THREE.BufferAttribute(big ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+    const out = new Int8Array((a.pos.length / 3) * 4); for (const [b0, n, b] of a.own) for (let i = b0; i < b0 + n; i++) for (let j = 0; j < 3; j++) out[i * 4 + j] = Math.round((b.d[j] / REACH) * 127);
+    geo.setAttribute('aOut', new THREE.BufferAttribute(out, 4, true));
+    if (a.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2));
     const m = new THREE.Mesh(geo, mats(key));
     m.userData.key = key; m.userData.lod = lod;
     m.castShadow = m.receiveShadow = true;

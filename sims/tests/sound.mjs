@@ -1,7 +1,7 @@
 // node sims/tests/sound.mjs [url] : the sound follows the model. First every level measured off an offline render of the same graph the page uses,
 // then the page itself: silent until the button, then following a start-up, a lift-off and a shut-down. Exit code 1 on any failure.
 import {createRequire} from 'node:module'; import {pathToFileURL} from 'node:url'; import path from 'node:path'; import fs from 'node:fs';
-import {DEPS, DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+import {DEPS, DIST} from '../../paths.mjs'; import {launch, localPage, sizes} from '../../gpu.mjs';
 import {F, hands, parked, readout, run} from '../apache-shared/flight.js'; import {levels} from '../apache-shared/sound.js';
 const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
@@ -37,7 +37,7 @@ const at = (nr, o = {}) => ({...base, nr: nr * 100, rotor: 289 * nr, tail: 1403 
   const ng = []; go(9, (l) => ng.push(l.ng)); ok('start-up: the whine only rises', ng.every((x, i) => !i || x >= ng[i - 1] - 0.5) && ng.at(-1) > 450, `${ng[60].toFixed(0)} Hz after 0.5 s, ${ng.at(-1).toFixed(0)} Hz at the end (one turn of the core)`);
   go(4); const r0 = levels(readout(s)).rotor; c.climb = 1; go(9); const r1 = levels(readout(s)).rotor; c.climb = 0; go(4); ok('lift-off: the beat gets louder', r1 > r0 * 1.8, `x${(r1 / r0).toFixed(1)}`); c.climb = -1; go(30); ok('one knock on landing', s.hits === 1, `${s.hits} at ${s.hit.toFixed(2)} m/s`); c.climb = 0; c.power = 0; const off = []; go(25, (l) => off.push(l.ng)); ok('spool-down: the whine only falls', off.every((x, i) => !i || x <= off[i - 1] + 0.01) && off.at(-1) < 20 && off[600] > 80);
 }
-for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
+for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   console.log(`--- the page, ${w}x${h}`); const ctx = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1}); const p = await ctx.newPage(); const errs = []; p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => { const A = window.AudioContext; window.MADE = 0; window.AudioContext = class extends A { constructor(...a) { super(...a); window.MADE++; } }; });
   await p.goto(`${url}?idle=120`); await p.waitForFunction(() => window.SIM_SHOWN, null, {timeout: 90000}); await p.waitForTimeout(5400); const press = async (q) => { if (touch) await p.locator(q).tap(); else await p.locator(q).click(); }; const until = (f, ms = 30000) => p.waitForFunction(f, null, {timeout: ms}).then(() => true, () => false);

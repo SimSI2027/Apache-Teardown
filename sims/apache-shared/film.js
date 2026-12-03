@@ -17,12 +17,12 @@ const ACTS = ['nose', 'head', 'engines', 'drive', 'tail'];
 // [az, el, distance, target x, y, z, fov], u = seconds since the click
 const CAM = {
   intro: (u) => { const k = ss(0, 2.8, u); return [lerp(-14, 36, k), lerp(5, 3, k), lerp(10.9, 10.9, k), 4.9, 2.35, 0.1, 37]; },
-  nose: (u) => [27 - 5 * u, -2, lerp(5.2, 4.3, ss(0, 1.6, u)), 0.9, 1.62, 0.05, 34],
+  nose: (u) => [27 - 5 * u, -1, lerp(6.0, 5.1, ss(0, 1.6, u)), 0.6, 1.8, 0.05, 34],
   head: (u) => [46 + 6 * u, 25, lerp(7.4, 6.4, ss(0, 1.6, u)), 4.96, 3.9, 0, 34],
   engines: (u) => [80 + 5 * u, 10, lerp(7.0, 6.0, ss(0, 1.6, u)), 6.15, 2.3, 1.0, 34],
   drive: (u) => [124 + 6 * u, 36, lerp(9.4, 8.2, ss(0, 1.6, u)), 6.4, 2.1, 0.1, 34],
   tail: (u) => [140 - 7 * u, 3, lerp(7.0, 6.1, ss(0, 1.6, u)), 13.9, 2.55, 0.35, 34],
-  exploded: (u) => [34 + 5 * u, 13, 21.5, 4.96, 3.1, 0, 36],
+  exploded: (u) => { const k = ss(2.8, 3.8, u); return [34 + 5 * u, 11, lerp(22.6, 14.5, k), 4.96, lerp(4.95, 2.9, k), 0, 36]; }, // closer again while everything goes home
   hero: (u) => [2 + 5 * u, 1.5, 11.6, 4.9, 2.4, 0, 37],
 };
 export const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}

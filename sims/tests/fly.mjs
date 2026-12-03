@@ -1,11 +1,11 @@
 // node sims/tests/fly.mjs [url] : the flight script flown through the page's own controls, at 1600x900 (mouse, keys, gamepad) and 390x844 (touch),
 // on the integrated GPU. Checks the state, the panels and the frame rate. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage, sizes} from '../../gpu.mjs';
 const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const KT = 0.514444;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
-for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
+for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   console.log(`--- ${w}x${h}`);
   const ctx = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1});
   const p = await ctx.newPage(); const errs = []; p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message));
@@ -17,6 +17,7 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   const down = async (sel, fx, fy) => { const r = await p.locator(sel).boundingBox(); const x = r.x + r.width * fx; const y = r.y + r.height * fy; if (touch) await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]}); else { await p.mouse.move(x, y); await p.mouse.down(); } };
   const up = async () => { if (touch) await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); else await p.mouse.up(); };
   const press = async (sel) => { const l = p.locator(sel); if (touch) await l.tap(); else await l.click(); };
+  const hold = async (sel) => { await down(sel, 0.5, 0.5); await p.waitForTimeout(1150); await up(); }; // the guarded buttons, in the air
   await press('#fly'); ok('Fly button settles the aircraft on the pad', await until(() => LIVE.flying === 2));
   const t0 = Date.now(); await press('#f-power'); ok('engines spin the rotor up', await until(() => LIVE.pilot.s.om / 30.264 > 0.99), `${((Date.now() - t0) / 1000).toFixed(1)} s`); await p.waitForTimeout(1500);
   ok('still on its wheels', (await st()).ground === 1);
@@ -35,22 +36,22 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   await down('#lever', 0.5, 0.97); const onG = await until(() => LIVE.pilot.s.ground && LIVE.pilot.s.light > 0.9, 60000); await p.waitForTimeout(2500); await up(); const s3 = await st(); ok('lever down: lands', onG && s3.ground && !s3.warn && !s3.stop, s3.warn || s3.stop);
   if (touch) { await press('[data-tab=view]'); await press('[data-view=side]'); await press('[data-tab=data]'); await p.waitForTimeout(300); ok('views and drivetrain drawing one tap away', await p.locator('#draw').isVisible()); await press('[data-tab=stick]'); } else {
     await press('[data-view=front]'); await p.waitForTimeout(300); await press('[data-view=chase]');
-    await press('#f-reset'); await p.waitForTimeout(400); const r = await st(); ok('back to the pad', Math.hypot(r.n, r.e) < 0.5 && r.ground === 1 && r.nr > 0.95);
+    await hold('#f-reset'); await p.waitForTimeout(400); const r = await st(); ok('back to the pad', Math.hypot(r.n, r.e) < 0.5 && r.ground === 1 && r.nr > 0.95);
     await p.keyboard.down('w'); ok('keyboard W lifts off', await until(() => LIVE.pilot.s.agl > 2)); await p.keyboard.up('w'); await p.keyboard.down('a'); await p.waitForTimeout(1500); ok('keyboard A turns left', await p.evaluate(() => LIVE.pilot.s.r < -0.1)); await p.keyboard.up('a');
     await p.keyboard.down('ArrowRight'); await p.waitForTimeout(2500); ok('arrow right slides right', await p.evaluate(() => { const s = LIVE.pilot.s; return -s.vn * Math.sin(s.psi) + s.ve * Math.cos(s.psi) > 1; })); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(2500);
     await p.evaluate(() => { window.GP = {connected: true, mapping: 'standard', axes: [0, -1, 0, 0], buttons: [{pressed: false}]}; navigator.getGamepads = () => [GP]; }); const a0 = (await st()).agl; await p.waitForTimeout(2500); const a1 = (await st()).agl; ok('gamepad left stick up climbs', a1 > a0 + 1.5, `${(a1 - a0).toFixed(1)} m`); await p.evaluate(() => { navigator.getGamepads = () => []; });
-    await p.keyboard.press('q'); await p.waitForTimeout(9000); const z = await st(); ok('Raw: hands off, it wanders away', Math.hypot(z.vn, z.ve) > 1 || !!z.stop, `${Math.hypot(z.vn, z.ve).toFixed(1)} m/s ${z.stop}`);
+    await p.keyboard.press('q'); await p.keyboard.press('q'); await p.waitForTimeout(9000); const z = await st(); ok('Raw: hands off, it wanders away', Math.hypot(z.vn, z.ve) > 1 || !!z.stop, `${Math.hypot(z.vn, z.ve).toFixed(1)} m/s ${z.stop}`);
     for (let i = 0; i < 30 && !(await st()).stop; i++) { await p.keyboard.down('ArrowRight'); await p.waitForTimeout(500); } await p.keyboard.up('ArrowRight'); ok('past the limits: a warning and a way back, no crash', (await p.locator('#f-warn').isVisible()) && (await p.locator('#f-again').isVisible()), (await st()).stop);
     await press('#f-again'); await p.waitForTimeout(400); ok('reset works', (await st()).ground === 1 && !(await st()).stop);
   }
   // engines off in the air, and the vortex ring, from a set moment of flight
-  await p.evaluate(() => { if (window.GP) GP.axes = [0, 0, 0, 0]; }); await press('#f-assist'); await p.evaluate(() => LIVE.pilot.put({agl: 150, vn: 36, coll: 48, collL: 48})); await press('#f-power');
+  await p.evaluate(() => { if (window.GP) GP.axes = [0, 0, 0, 0]; }); await press('#f-assist'); await p.evaluate(() => LIVE.pilot.put({agl: 150, vn: 36, coll: 48, collL: 48})); await hold('#f-power');
   ok('engines off in the air: the page says what Assist does', await until(() => /Assist glides/.test(document.querySelector('#f-note').textContent) && !document.querySelector('#f-note').hidden, 4000));
   ok('low rotor speed turns red, with a warning', await until(() => document.querySelector('#f-nr').classList.contains('over') && /Low rotor/.test(document.querySelector('#f-warn b').textContent), 30000));
   const down1 = await until(() => LIVE.pilot.s.ground && Math.hypot(LIVE.pilot.s.vn, LIVE.pilot.s.ve) < 0.3, 60000); const g = await st(); ok('autorotation to touchdown, hands off', down1 && !g.stop && !g.warn, g.stop || g.warn || `${await p.evaluate(() => LIVE.pilot.s.hit.toFixed(2))} m/s`);
   await p.evaluate(() => LIVE.pilot.put({agl: 220})); await down('#lever', 0.5, 0.97); const ring = await until(() => /Vortex ring/.test(document.querySelector('#f-warn b').textContent) && !document.querySelector('#f-warn').hidden, 20000); await up();
   await down('#cyc', 0.5, 0.02); const out = await until(() => LIVE.pilot.s.vrs < 0.1 && LIVE.pilot.s.vh > -3 && document.querySelector('#f-warn').hidden, 30000); await up(); ok('vortex ring: a warning, and forward cyclic flies out of it', ring && out, `${(await st()).agl.toFixed(0)} m left`);
-  await press('#f-reset'); await p.waitForTimeout(300);
+  await hold('#f-reset'); await p.waitForTimeout(300); ok('held: back to the pad from the air', (await st()).ground === 1);
   await press('#fly'); await p.waitForTimeout(3600); ok('back to the study', await p.evaluate(() => LIVE.flying === 0 && LIVE.s > 0.98 && !document.body.classList.contains('fly')));
   ok('no console errors', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 300)); await ctx.close();
 }

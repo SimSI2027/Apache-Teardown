@@ -68,6 +68,21 @@ ok('collective at 60 kt, flight data about 45%', Math.abs(v60.coll - 45) < 5, `$
   go(60, (q) => q.om > F.om0 * 0.99); go(5); cc.climb = 1; go(25, (q) => q.agl > 2.3); cc.climb = 0; go(19); cc.climb = 0.8; go(6); cc.climb = 0; cc.lon = 0.82; go(45, (q) => q.va > 60 * KT);
   let sum = 0; let n = 0; let kt = 0; for (let i = 0; i < 18 * 120; i++) { x = step(x, cc, DT); if (Math.abs(x.va / KT - 60) < 2) { sum += x.th / D; kt += x.va / KT; n++; } }
   const nose = sum / Math.max(1, n); ok('nose attitude at 60 kt, flight data 1.9° nose up', n > 600 && Math.abs(nose - 1.9) < 0.5, `${f1(nose)}° at ${f1(kt / Math.max(1, n))} kt`); }
+console.log('--- against the published formulas');
+{ // one inch of stick to the right, out of a trimmed hover: the roll rate that the flight derivatives and the control delay give
+  const hold = {...free, coll: h.coll, ped: F.pedalHover / F.pedalIn}; const one = (lat) => { let x = {...h}; for (let i = 0; i < 60; i++) x = {...step(x, {...hold, lat}, DT), vn: 0, ve: 0, vh: 0, n: 0, e: 0, h: 300, th: F.attHover, ph: 0, q: 0, r: 0}; return x.p; };
+  let p = 0; let d = 0; for (let i = 0; i < 60; i++) { d += (1 - d) * (1 - Math.exp(-DT / F.lagLat)); p += (0.8341 * d + F.Lp[0] * p) * DT; }
+  const got = one(1 / F.stickIn) - one(0); ok('roll response to one inch of stick, flight data 0.83 rad/s²', Math.abs(got / p - 1) < 0.05, `${f1(got / D, 2)}°/s after half a second, the flight derivatives give ${f1(p / D, 2)}°/s`); }
+{ // ground effect: the same thrust, with the rotor held at a height, needs 1 - (R / 4z)² of the induced flow
+  const flow = (z) => { let x = parked({om: F.om0, start: 1, h: z - F.hubH + F.cgH, ground: 0, agl: z, coll: 60, collL: 60, th: F.attHover, lam: 0.05}); let cl = 60; for (let i = 0; i < 3600; i++) { cl += (K.weight - x.thrust) * 2e-6; x = {...step(x, {...free, coll: cl}, DT), th: F.attHover, ph: 0, p: 0, q: 0, r: 0, psi: 0, vn: 0, ve: 0, vh: 0, om: F.om0, n: 0, e: 0, h: z - F.hubH + F.cgH}; } return x.lam; };
+  const far = flow(300); for (const z of [4.6, 6, 9]) { const got = flow(z) / far; const want = 1 - (K.R / (4 * z)) ** 2; ok(`ground effect with the rotor ${z} m up, the formula gives ${f1(want, 3)}`, Math.abs(got - want) < 0.012, f1(got, 3)); } }
+{ // torque is torque: the gauge against the turning moment, with the rotor slow and fast, and power next to it
+  let x = parked(); for (let i = 0; i < 360; i++) x = step(x, hands({power: 1}), DT); const r = readout(x); const want = (x.qe * F.om0) / HP / K.ratingHp * 100;
+  ok('torque gauge 3 s into the start-up', Math.abs(r.torque - want) < 0.1 && r.torque > 30, `${f1(r.torque)}% torque at ${f1(r.nr)}% rotor speed, ${f1(r.power, 0)} hp`);
+  const full = readout(flyingState({qe: (K.ratingHp * HP) / F.om0, power: K.ratingHp * HP})); const y = step(flyingState({qe: 50000, om: F.om0 * 0.9}), free, DT); ok('a slow rotor: more torque for the same power', y.torque > (y.power / HP / K.ratingHp) * 100 * 1.09, `${f1(y.torque)}% torque, ${f1((y.power / HP / K.ratingHp) * 100)}% power`); void full; }
+{ // Damped: the same short push on the stick as in Raw. The aircraft stops rolling and pitching sooner, and it still goes where it is steered.
+  const push = (o) => { let x = {...h, ph: -3 * D}; const cc = {...free, ...o, coll: h.coll, ped: F.pedalHover / F.pedalIn}; let most = 0; for (let i = 0; i < 360; i++) { cc.lat = i < 48 ? 0.2 : 0; cc.lon = i < 48 ? 0.1 : 0; x = step(x, cc, DT); if (i > 120) most = Math.max(most, Math.hypot(x.p, x.q)); } return [most / D, (x.ph / D) + 3]; };
+  const raw = push({}); const dmp = push({damp: true}); ok('Damped takes the swing out of a push on the stick', dmp[0] < raw[0] * 0.7 && dmp[1] > 1, `${f1(dmp[0])}°/s against ${f1(raw[0])}°/s in Raw, ${f1(dmp[1])}° of bank left`); }
 console.log('--- engines off: autorotation');
 // f(hands, state, seconds) flies it; gives the state at the end and what happened on the way
 const sortie = (from, sec, f, o = {}) => {

@@ -43,5 +43,7 @@ export const SYS = {
 export const TOUR = [
   [2.2, 'sys', 'nose'], [7.0, 'sys', 'head'], [11.8, 'sys', 'engines'], [16.6, 'sys', 'drive'], [21.6, 'sys', 'tail'], [26.4, 'sys', 'cockpit'], [31.0, 'sys', 'airframe'], [35.8, 'sys', 'airframe'],
   [37.6, 'xray'], [42.2, 'xray'], [43.4, 'thermal'], [48.2, 'thermal'], [49.6, 'explode', 1], [55.2, 'explode', 0], [57.6, 'start'], [71.0, 's', 1],
+  // a short flight: start-up, lift off, hover, settle back
+  [76.0, 'fly'], [79.2, 'power'], [89.8, 'climb', 1], [97.4, 'climb', 0], [103.0, 'climb', -1], [112.6, 'climb', 0], [114.0, 'fly'],
 ];
-export const TOUR_END = 76;
+export const TOUR_END = 119;

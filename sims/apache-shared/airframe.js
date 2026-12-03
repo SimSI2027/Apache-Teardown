@@ -433,7 +433,7 @@ export function buildAirframe(node) {
     p.side = 1; p.rbox('skin2', 0.3, 0.34, 0.2, 0.05, 13.9, 0.95, 0);
   });
   // in the hover the tailplane stands leading edge up (front photo: 22 degrees)
-  const stabL = (q) => hang(q, 14.06, 1.245, -26 * D);
+  const stabL = (q) => hang(q.stab === undefined ? q : {height: q.stab * 0.5}, 14.06, 1.245, -26 * D);
   const S = (top) => (z, v) => { const k = Math.abs(z) / 1.7; const le = lerp(13.66, 13.78, k); const te = lerp(14.66, 14.5, k); return V(lerp(le, te, v), 1.235 + (top ? 1 : -1) * lerp(0.07, 0.05, k) * foil(v), z); };
   // the port half of the top skin opens, like the drawing's tailplane
   node('stabTop', {local: stabL, panel: true, cut: 'fin', ex: [1.6, 0.55, 0.2]}, (p) => p.shell('skin|fin', 'bay|fin', S(true), 0.08, 1.64, 8, 0.06, 0.92, 12, 0.008, false, 'skin|fin'));

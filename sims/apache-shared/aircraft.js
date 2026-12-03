@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {Part, V, bake, clamp, smallCount, ss} from './geo.js';
 import {UNI, ghostMaterial, makeMaterials, matClass} from './materials.js';
 import {buildAirframe} from './airframe.js';
-import {buildRotor} from './rotor.js';
+import {HUB, LIFT, buildRotor} from './rotor.js';
 import {buildPower} from './power.js';
 import {buildInterior} from './interior.js';
 
@@ -60,6 +60,16 @@ export function buildAircraft(opts = {}) {
   buildRotor(node);
   buildPower(node);
   buildInterior(node);
+
+  // Fly mode: each blade drags a fan of blur behind it, as strong as the rotor is fast
+  const blur = new THREE.Mesh(new THREE.RingGeometry(1.2, 7.3, 96, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: {uA: {value: 0}, uPh: {value: 0}, uCone: {value: 0}, uInk: {value: new THREE.Color('#33373a')}},
+    vertexShader: 'uniform float uCone; varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(q, length(q) * uCone, 1.0); }',
+    fragmentShader: `uniform float uA, uPh; uniform vec3 uInk; varying vec2 q;
+      void main(){ float r = length(q); float a = atan(q.x, -q.y); float d = mod(uPh - a, 1.5707963); float e = smoothstep(1.2, 2.2, r) * (1.0 - smoothstep(7.05, 7.3, r));
+        gl_FragColor = vec4(uInk, uA * e * (0.05 + 0.26 * exp(-d * 3.4))); }`,
+  }));
+  blur.matrixAutoUpdate = false; blur.renderOrder = 6; blur.frustumCulled = false; root.add(blur);
 
   const meshes = [];
   for (const n of nodes) for (const m of n.g.children) {
@@ -139,6 +149,8 @@ export function buildAircraft(opts = {}) {
     ghost.uniforms.uA.value = Math.max(v.xray || 0, sk ? 0.8 : 0);
     // the skin thins out into the ghost instead of blinking away
     ghost.uniforms.uF.value = sk ? 0 : clamp(1 - (v.xray || 0) * 1.15) ** 1.5;
+    const disc = v.m.disc; blur.visible = !!disc && ex < 0.001 && v.m.nr > 3;
+    if (disc) { blur.material.uniforms.uA.value = clamp(v.m.nr / 100) ** 1.4; blur.material.uniforms.uPh.value = disc.a % (Math.PI * 2); blur.material.uniforms.uCone.value = Math.tan((3.4 * clamp(v.m.lift) - 1.2 * (1 - clamp(v.m.lift))) * Math.PI / 180); blur.matrix.makeTranslation(HUB.x, HUB.y + LIFT + 0.03, HUB.z).multiply(A.makeRotationFromEuler(new THREE.Euler(-disc.r, 0, disc.f))).multiply(A.makeRotationX(-Math.PI / 2)); blur.matrixWorldNeedsUpdate = true; }
     const f = v.flight || {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0};
     const D = Math.PI / 180;
     root.matrixAutoUpdate = false;
@@ -155,7 +167,7 @@ export function buildAircraft(opts = {}) {
   const setShadowDetail = (size) => { for (const m of meshes) { const lod = m.userData.lod; let n = 0; for (const [r, c] of lod) { if (r < size) break; n = c; } m.userData.noShadow = size > 0 && n === 0; m.userData.shadowN = size > 0 ? n : 0; m.onBeforeShadow = size > 0 ? () => { m.geometry.setDrawRange(0, n); } : () => {}; m.onAfterShadow = size > 0 ? () => { m.geometry.setDrawRange(0, m.userData.drawN ?? Infinity); } : () => {}; } for (const n of nodes) n.cast = undefined; };
   let selfShadow = true;
   const setLite = (on, shadows = true) => { selfShadow = shadows; for (const m of meshes) { m.userData.full ??= m.userData.solid; const want = on ? mats.lite(m.userData.full) : m.userData.full; m.userData.solid = want; } last.key = ''; };
-  return {root, nodes, byName, meshes, mats, pose, anchor, ghost, setDetail, setShadowDetail, setLite, stats: {tris, meshes: meshes.length, nodes: nodes.length, small: smallCount()}};
+  return {root, blur, nodes, byName, meshes, mats, pose, anchor, ghost, setDetail, setShadowDetail, setLite, stats: {tris, meshes: meshes.length, nodes: nodes.length, small: smallCount()}};
 }
 
 export const restView = (m, extra = {}) => ({m, ph: {rotor: 0.5, tail: 0.3, tailShaft: 0, input: 0, engine: 0, core: 0}, open: {}, explode: 0, cut: 0, xray: 0, thermal: 0, work: {}, slew: {az: 0, el: 0}, ...extra});

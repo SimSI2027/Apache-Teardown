@@ -5,6 +5,7 @@ import {K, TIME_SCALE, state} from '../apache-shared/model.js';
 import {WORK} from '../apache-shared/aircraft.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
+import {CHASE, CTL, FLY_SCALE, HUD, KEYS, makeFly} from './fly.js';
 
 const Q = new URLSearchParams(location.search);
 const IDLE = Number(Q.get('idle') || 25);
@@ -26,25 +27,28 @@ app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"
   <dt>Collective</dt><dd id="d-coll"></dd><div class="meter"><i id="m-coll"></i></div>
   <dt>Blade pitch</dt><dd id="d-pitch"></dd><dt>Engine output</dt><dd id="d-eng"></dd><dt>Into transmission</dt><dd id="d-inp"></dd>
   <dt>Tail rotor</dt><dd id="d-tail"></dd><dt>Blade tip speed</dt><dd id="d-tip"></dd></dl></div>
- <div class="tour"><button id="tour"></button></div>
+ ${HUD}
+ <div class="tour"><button id="fly" aria-pressed="false">Fly</button><button id="tour"></button></div>
  <div class="parts" role="group" aria-label="Subsystems">${Object.entries(SYS).map(([k, v]) => `<button data-sys="${k}" aria-pressed="false">${v.name}</button>`).join('')}
   <div class="modes" hidden><button data-mode="open" aria-pressed="true">Open</button><button data-mode="ghost" aria-pressed="false">Isolate</button><button data-mode="hide" aria-pressed="false">Alone</button></div></div>
- <div class="views" role="group" aria-label="Camera views">${Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
+ <div class="views" role="group" aria-label="Camera views"><button data-view="chase" class="infly" aria-pressed="false">${CHASE.label}</button>${Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
  <div class="draw"><canvas id="draw"></canvas></div>
  <div class="ctl"><button id="start">Start-up</button>
   <label><span>Rotor, then collective <em id="v-s"></em></span><input id="s" type="range" min="0" max="1" step="0.001" value="1" aria-label="Rotor speed, then collective"></label>
   <label><span>Explode <em id="v-x"></em></span><input id="explode" type="range" min="0" max="1" step="0.001" value="0" aria-label="Explode"></label>
   <div class="tog"><button id="xray" aria-pressed="false">X-ray</button><button id="thermal" aria-pressed="false">Thermal</button></div></div>
- <div class="tabs" role="group" aria-label="Panels"><button data-tab="parts">Parts</button><button data-tab="run">Run</button><button data-tab="view">Views</button><button data-tab="data">Data</button></div>
+ ${CTL}
+ <div class="tabs" role="group" aria-label="Panels"><button data-tab="stick" class="infly">Fly</button><button data-tab="parts">Parts</button><button data-tab="run">Run</button><button data-tab="view">Views</button><button data-tab="data">Data</button></div>
  <div class="foot"><span>Unofficial study model, not affiliated with any manufacturer or the US Army.</span></div>
  <button id="help" aria-expanded="false" aria-controls="keys">Controls</button>
  <div id="keys" hidden><h2>Controls</h2><dl>
   <dt class="desk">Drag</dt><dd class="desk">orbit</dd><dt class="desk">Scroll</dt><dd class="desk">zoom</dd><dt class="desk">H</dt><dd class="desk">hide the panels</dd><dt class="desk">Esc</dt><dd class="desk">close this</dd>
   <dt class="touch">Drag</dt><dd class="touch">orbit</dd><dt class="touch">Pinch</dt><dd class="touch">zoom</dd>
-  <dt>Parts</dt><dd>open one, then show it alone</dd><dt>Views</dt><dd>move the camera</dd><dt class="desk">Sliders</dt><dd class="desk">rotor, then collective, or explode</dd><dt class="touch">Run</dt><dd class="touch">start-up, rotor, explode, x-ray</dd></dl></div>
+  <dt>Parts</dt><dd>open one, then show it alone</dd><dt>Views</dt><dd>move the camera</dd><dt class="desk">Sliders</dt><dd class="desk">rotor, then collective, or explode</dd><dt class="touch">Run</dt><dd class="touch">start-up, rotor, explode, x-ray</dd><dt>Fly</dt><dd>fly the aircraft yourself</dd></dl>${KEYS}</div>
 </div>
 <div id="ring"></div><svg id="cur" viewBox="0 0 26 26"><path d="M4 2l17 10-8 1.6-4 7.4z" fill="#1b1e1c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 
+const veil = document.createElement('div'); veil.id = 'veil'; document.body.append(veil);
 const canvas = $('#gl');
 // the loading screen: a real bar, filled by what is done (build the aircraft, then every shader program as it links)
 const load = document.createElement('div'); load.id = 'load'; load.setAttribute('role', 'status');
@@ -92,12 +96,14 @@ let sAnim = null; // {from, to, t0, dur, then}
 let sys = null; let sysAt = -9; let mode = 'open'; let view = 'hero'; let viewAt = -9;
 const tog = {xray: 0, thermal: 0};
 let explode = 0; let explodeTo = 0;
-const val = {xray: 0, thermal: 0, explode: 0, open: Object.fromEntries(Object.keys(SYS).map((k) => [k, 0]))};
+const val = {xray: 0, thermal: 0, explode: 0, fly: 0, open: Object.fromEntries(Object.keys(SYS).map((k) => [k, 0]))};
 const off = {az: 0, el: 0, k: 1};
 const ph = {rotor: 1.43, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0};
 const slew = {az: 0, el: 0};
 let tscale = 20;
 let running = false; // the start-up sequence
+let flying = 0; // 0 study, 1 settling onto the pad, 2 flying
+const viewOf = (k) => (k === 'chase' ? CHASE : VIEWS[k]);
 
 const press = (el, on) => el.setAttribute('aria-pressed', String(!!on));
 const sync = () => {
@@ -106,7 +112,8 @@ const sync = () => {
   document.querySelectorAll('[data-view]').forEach((b) => press(b, !sys && b.dataset.view === view));
   document.querySelectorAll('button[data-tab]').forEach((b) => press(b, document.body.dataset.tab === b.dataset.tab));
   $('.modes').hidden = !sys;
-  press($('#xray'), tog.xray); press($('#thermal'), tog.thermal);
+  press($('#xray'), tog.xray); press($('#thermal'), tog.thermal); press($('#f-thermal'), tog.thermal);
+  press($('#fly'), flying); $('#fly').textContent = flying ? 'Back to study' : 'Fly'; document.body.classList.toggle('fly', !!flying);
   document.body.classList.toggle('night', !!tog.thermal);
   buildNotes();
 };
@@ -119,11 +126,30 @@ const act = {
   thermal() { tog.thermal ^= 1; if (tog.thermal) { tog.xray = 0; sys = null; } sync(); },
   explode(v) { explodeTo = v; if (v > 0.02 && sys) { sys = null; sync(); } },
   s(v) { sAnim = null; running = false; s = v; },
+  // into Fly mode: the rotor runs down and the aircraft settles, then the flight model takes over from that same pose
+  fly() {
+    if (flying) { land(); return; }
+    document.activeElement?.blur(); flying = 1; sys = null; explodeTo = 0; tog.xray = 0; running = false; view = 'chase'; viewAt = T; center(); document.body.dataset.tab = 'stick'; keys(false);
+    sAnim = {from: s, to: 0, t0: T, dur: s > 0.02 ? 2.2 : 0.05, then: () => { pilot.enter(); flying = 2; }};
+    sync();
+  },
+  power() { if (flying === 2 && !pilot.c.power) pilot.power(); },
+  climb(v) { pilot.tour.climb = v; },
   start() {
     running = true; explodeTo = 0;
     const up = () => (sAnim = {from: 0, to: 0.55, t0: T, dur: 9, then: () => { running = false; }});
     if (s > 0.02) sAnim = {from: s, to: 0, t0: T, dur: 2.4, then: up}; else up();
   },
+};
+// back to the study: the aircraft may be a kilometre away, so a quick paper-coloured blink hides the jump
+const land = (now = false) => {
+  const go = () => {
+    pilot.leave(); flying = 0; val.fly = 0; view = 'hero'; viewAt = T; center(); document.body.dataset.tab = 'parts'; const V = VIEWS.hero;
+    Object.assign(cam, {az: V.az, el: V.el, d: V.d * (size.phone ? 1.6 : 1), fov: V.fov, vel: {}}); V.t.forEach((x, i) => { cam.t[i] = x; });
+    s = 0; sAnim = {from: 0, to: 1, t0: T, dur: 2.5}; sync();
+  };
+  if (now) { go(); return; }
+  veil.classList.add('on'); setTimeout(() => { if (flying) go(); veil.classList.remove('on'); }, 260);
 };
 const tab = (k) => { document.body.dataset.tab = k; sync(); };
 
@@ -218,17 +244,19 @@ function schematic(m) {
 const cur = $('#cur'); const ring = $('#ring');
 const AP = {on: false, t0: 0, i: 0, from: [innerWidth * 0.6, innerHeight * 0.6], pos: [innerWidth * 0.6, innerHeight * 0.6], drag: null};
 let lastInput = 0;
-const elOf = ([, a, b]) => (a === 'sys' ? $(`[data-sys=${b}]`) : a === 'explode' ? $('#explode') : a === 's' ? $('#s') : $('#' + a));
-const tabOf = ([, a]) => (a === 'sys' ? 'parts' : 'run');
+const FLYEL = {fly: '#fly', power: '#f-power', climb: '#lever'};
+const elOf = ([, a, b]) => (FLYEL[a] ? $(FLYEL[a]) : a === 'sys' ? $(`[data-sys=${b}]`) : a === 'explode' ? $('#explode') : a === 's' ? $('#s') : $('#' + a));
+const tabOf = ([, a]) => (a === 'fly' ? document.body.dataset.tab : FLYEL[a] ? 'stick' : a === 'sys' ? 'parts' : 'run');
 const spot = (e) => {
   const r = elOf(e).getBoundingClientRect();
+  if (e[1] === 'climb') { const b = $('#lever b').getBoundingClientRect(); return [b.left + b.width * 0.6, b.top + b.height * 0.5]; }
   if (e[1] === 'explode' || e[1] === 's') { const v = e[1] === 's' ? s : explodeTo; return [r.left + 8 + (r.width - 16) * v, r.top + r.height / 2]; }
   return [r.left + Math.min(r.width * 0.6, 120), r.top + r.height * 0.6];
 };
 const tourLabel = () => { $('#tour').textContent = AP.on ? (size.phone ? 'Take over' : 'Auto tour: click anywhere to take over') : tourDue && !lastInput ? 'Start tour' : 'Resume tour'; };
-const reset = () => { sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = {from: s, to: 1, t0: T, dur: 2.5}; sync(); };
+const reset = () => { if (flying) land(true); sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = {from: s, to: 1, t0: T, dur: 2.5}; sync(); };
 const startTour = () => { tourDue = 0; AP.on = true; AP.t0 = T; AP.i = 0; AP.drag = null; AP.from = [...AP.pos]; document.body.classList.remove('clean'); reset(); tourLabel(); };
-const takeOver = () => { lastInput = T; if (!AP.on) return; AP.on = false; AP.drag = null; tourLabel(); };
+const takeOver = () => { lastInput = T; if (!AP.on) return; AP.on = false; pilot.tour.climb = 0; AP.drag = null; tourLabel(); };
 function tour() {
   let c = T - AP.t0;
   if (c > TOUR_END) { startTour(); c = 0; }
@@ -242,6 +270,7 @@ function tour() {
       AP.i++;
     }
   }
+  if (pilot.tour.climb && flying === 2 && !AP.go) AP.pos = spot([0, 'climb']);
   if (AP.drag) { const d = AP.drag; const v = lerp(d.from, d.to, ease((T - d.t0) / d.dur)); act[d.k](v); AP.pos = spot([0, d.k]); if (T - d.t0 > d.dur) AP.drag = null; }
 }
 
@@ -252,7 +281,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   lastInput = T; takeOver();
   if (b.dataset.sys) act.sys(b.dataset.sys); else if (b.dataset.mode) act.mode(b.dataset.mode); else if (b.dataset.view) act.view(b.dataset.view);
-  else if (b.dataset.tab) tab(b.dataset.tab); else if (['xray', 'thermal', 'start'].includes(b.id)) act[b.id]();
+  else if (b.dataset.tab) tab(b.dataset.tab); else if (['xray', 'thermal', 'start', 'fly'].includes(b.id)) act[b.id](); else if (b.id === 'f-thermal') act.thermal();
 });
 $('#tour').addEventListener('click', (e) => e.stopPropagation(), true);
 $('#s').addEventListener('input', (e) => { takeOver(); act.s(Number(e.target.value)); });
@@ -260,7 +289,9 @@ $('#explode').addEventListener('input', (e) => { takeOver(); act.explode(Number(
 const keys = (on) => { $('#keys').hidden = !on; $('#help').setAttribute('aria-expanded', on); };
 $('#help').addEventListener('click', () => { takeOver(); keys($('#keys').hidden); });
 canvas.addEventListener('pointerdown', () => keys(false));
-addEventListener('keydown', (e) => { takeOver(); if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
+addEventListener('keydown', (e) => { takeOver(); if (flying === 2 && pilot.key(e, true)) return; if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
+addEventListener('keyup', (e) => { if (flying === 2) { pilot.key(e, false); lastInput = T; } });
+const pilot = makeFly({$, onInput: () => takeOver()});
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
 canvas.addEventListener('pointermove', (e) => {
@@ -289,13 +320,15 @@ const FLOOR = [45, 40, 32, 26]; // step down when the real frame rate stays unde
 let last = performance.now(); let frames = 0; let tourDue = INTRO + 0.6;
 const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 const panels = (m) => {
-  set('#rpm', n0(m.rotor)); set('#scale', running ? 'Start-up, simulation pacing' : `Rotor drawn at 1/${Math.round(tscale)} speed`);
-  if (running) set('#scale', `Start-up, simulation pacing. Drawn at 1/${Math.round(tscale)} speed`);
+  set('#rpm', n0(m.rotor)); const up = running || (flying === 2 && pilot.c.power && pilot.s.start < 1 && pilot.s.ground);
+  set('#scale', up ? 'Start-up, simulation pacing' : `Rotor drawn at 1/${Math.round(tscale)} speed`);
+  if (up) set('#scale', `Start-up, simulation pacing. Drawn at 1/${Math.round(tscale)} speed`);
   const e = `${n0(m.perEngine)} hp approx.`; set('#d-e1', e); set('#d-e2', e); set('#d-coll', `${n0(m.coll)}%`); set('#d-pitch', `${m.pitch.toFixed(1)}° approx.`);
   set('#d-eng', `${n0(m.engine)} rpm`); set('#d-inp', `${n0(m.input)} rpm`); set('#d-tail', `${n0(m.tail)} rpm`); set('#d-tip', `${n0(m.tip)} m/s`);
   for (const id of ['#m-e1', '#m-e2']) $(id).style.width = `${clamp(m.torque / 100) * 100}%`; $('#m-coll').style.width = `${m.coll}%`;
   set('#v-s', s <= 0.55 ? `${n0(m.nr)}% rpm` : `${n0(m.coll)}%`); set('#v-x', `${n0(explodeTo * 100)}%`);
   if (document.activeElement !== $('#s') || sAnim || AP.on) $('#s').value = s; $('#explode').value = explodeTo;
+  if (flying) pilot.draw(flying === 2 ? m : {...m, agl: m.height, climb: 0, air: 0, heading: 0, drift: [0, 0]});
   schematic(m);
 };
 const frame = (now) => {
@@ -316,16 +349,19 @@ const frame = (now) => {
     perf.sum = perf.n = 0;
   }
   if (tourDue && T > tourDue) { tourDue = 0; if (!lastInput) startTour(); }
-  if (AP.on) tour(); else if (!tourDue && T - lastInput > IDLE) startTour();
+  if (AP.on) tour(); else if (!tourDue && T - lastInput > IDLE * (flying && pilot.c.power ? 3 : 1)) startTour(); // a running aircraft gets three times as long
   if (sAnim) { const a = sAnim; const k = clamp((T - a.t0) / a.dur); s = lerp(a.from, a.to, a.dur > 5 ? k : ease(k)); if (k >= 1) { sAnim = null; a.then?.(); } }
 
-  const m = state(s);
+  if (flying === 2) pilot.step(dt);
+  const m = flying === 2 ? pilot.read() : state(s);
   const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
   near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); glide(val, 'explode', explodeTo, dt, 0.55);
   for (const k in val.open) glide(val.open, k, sys === k ? 1 : 0, dt, sys === k ? 1.05 : 0.6);
   explode = val.explode;
-  const want = sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
+  const want = flying ? FLY_SCALE : sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
   for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
+  if (flying) m.disc = {a: ph.rotor, f: flying === 2 ? pilot.s.tf : 0, r: flying === 2 ? pilot.s.tr : 0};
+  near(val, 'fly', flying ? 1 : 0, 0.35);
   const look = sys === 'nose' ? 1 : 0.25; near(slew, 'az', look * 26 * Math.sin(T * 0.8), 0.4); near(slew, 'el', look * 9 * Math.sin(T * 0.55 + 1), 0.4);
 
   // the arrival: from behind and above, flaring into the hover
@@ -333,21 +369,22 @@ const frame = (now) => {
   const up = clamp(m.height / 1.5);
   const fly = {x: 46 * far, y: 9 * far + m.height + up * 0.05 * Math.sin(T * 1.1), z: -15 * far, yaw: -16 * far + up * 0.5 * Math.sin(T * 0.5), pitch: 9 * far - 11 * Math.sin(Math.PI * clamp(a)) ** 2 * (a > 0.45 ? 1 : 0.2) * (a < 1 ? 1 : 0), roll: up * 0.6 * Math.sin(T * 0.8) + 12 * Math.sin(Math.PI * clamp(a)) * (a < 1 ? 1 : 0)};
 
-  const V = sys ? SYS[sys].cam : VIEWS[view];
+  const air = flying === 2 ? pilot.place() : null;
+  const V = sys ? SYS[sys].cam : viewOf(view);
   const since = T - (sys ? sysAt : viewAt);
   const portrait = clamp(1.5 / (size.w / size.h), 1, 3.4);
   const wide = 1 + explode * 1.05;
-  const goal = {az: V.az + off.az + (sys ? 0 : explode * 13 * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9, -12, 88), d: V.d * off.k * wide * (1 - (V.push || 0) * ease(since / 4)) * (sys ? lerp(1, portrait, 0.62) : portrait * 0.82), fov: V.fov};
+  const goal = {az: V.az + off.az + (air ? air.yaw : 0) + (sys ? 0 : explode * 13 * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9, -12, 88), d: V.d * off.k * wide * (1 - (V.push || 0) * ease(since / 4)) * (sys ? lerp(1, portrait, 0.62) : portrait * (view === 'chase' ? lerp(1, 0.66, clamp(portrait - 1)) : flying ? 1 : 0.82)), fov: V.fov};
   if (explode > 0.02) frame.ex ??= T; else if (frame.ex) { frame.ex = null; cam.az = V.az + wrap(cam.az - V.az); }
   goal.az = cam.az + wrap(goal.az - cam.az);
   const tm = sys ? 0.75 : 0.9;
   for (const k of ['az', 'el', 'd', 'fov']) smooth(cam, k, goal[k], dt, tm);
   for (let i = 0; i < 3; i++) smooth(cam.t, i, V.t[i] + (i === 1 ? explode * 0.9 : i === 0 ? explode * (sys ? 0 : 1.2) : 0), dt, tm);
-  const shot = {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - m.height) * 0.86, cam.t[2] - fly.z * 0.86], sx: size.phone ? 0 : 0.02, sy: size.phone ? (sys ? -0.02 : -0.08) : -0.055};
+  const shot = air ? {...cam, t: [cam.t[0] + clamp(m.drift[0] * 0.1, -2, 4), cam.t[1] - clamp(m.climb * 0.12, -0.6, 0.6), cam.t[2] + clamp(m.drift[1] * 0.1, -2, 2)], sx: 0.01, sy: size.phone ? -0.1 : -0.075} : {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - m.height) * 0.86, cam.t[2] - fly.z * 0.86], sx: size.phone ? 0 : 0.02, sy: size.phone ? (sys ? -0.02 : -0.08) : -0.055};
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
   const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
-  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: fly, solo}, shot);
+  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: air || fly, solo, fly: val.fly}, shot);
   if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;
@@ -367,4 +404,4 @@ await ready;
   step(0.97);
 }
 last = performance.now(); requestAnimationFrame(frame);
-window.LIVE = {st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }};
+window.LIVE = {st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot};

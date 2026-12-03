@@ -115,7 +115,9 @@ export function buildRotor(add) {
     // flap with thrust, droop at rest; feather about the arm
     const flapM = (S) => {
       const flap = lerp(1.8, -3.4, clamp(S.lift)) * (1 - 0.35 * clamp(S.nr / 100) * (1 - clamp(S.lift)));
-      return about(hinge, flapAxis, (flap * Math.PI) / 180);
+      // in flight the cyclic leans the whole disc: each blade rises and falls once a turn
+      const a = S.disc ? S.disc.a + az : 0;
+      return about(hinge, flapAxis, (flap * Math.PI) / 180 - (S.disc ? S.disc.f * Math.sin(a) + S.disc.r * Math.cos(a) : 0));
     };
     const feather = (S) => flapM(S).multiply(about(HUB, radial, (-(S.pitch + 1.5) * Math.PI) / 180));
     const P = (p) => ({

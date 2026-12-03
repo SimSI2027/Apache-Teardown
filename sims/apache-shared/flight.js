@@ -33,6 +33,8 @@ export const F = {
   engineMax: 2 * 1800 * HP, engineLag: 0.45, startTorque: 25500, // W [GE]; s approx.; N m, simulation pacing
   cgH: 1.6, strut: 0.13, hubH: 3.73, // m: approx.; front photo; SPEC section 1
   wheels: [[1.09, 1.015], [1.09, -1.015], [-9.5, 0]], // m ahead and to the right of the centre of gravity: wheelbase and track [VP-A]
+  trim: 4, // % of collective that Assist may add to or take from a real lever, invented
+  roll: 0.02, grip: 0.7, // wheels: rolling drag and brake or sideways grip, as shares of the load, approx.
   hardLanding: 2.4, // m/s of sink at touchdown that brings up the warning, approx.
   wind: 1.8, gust: 0.9, // m/s, invented: enough to see it drift
 };
@@ -57,8 +59,9 @@ export const parked = (o = {}) => ({
   power: 0, torque: 0, thrust: 0, ground: 1, light: 1, agl: 0, ext: 0, va: 0, warn: '', stop: '', land: 0,
   sas: {uc: 0, vc: 0, iu: 0, iv: 0, psi: 0, ir: 0, hold: null, alt: null}, lon: 0, lat: 0, pdl: 0, ...o,
 });
-/** Controls: coll 0..100 (Raw), climb -1..1 (Assist), lon forward +, lat right +, ped right +, all -1..1. power: engines on. */
-export const hands = (o = {}) => ({coll: 0, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, wind: 1, ...o});
+/** Controls: coll 0..100 (Raw), climb -1..1 (Assist), lon forward +, lat right +, ped right +, all -1..1. power: engines on.
+ *  lever 0..100: a real lever is on the collective, its position counts in Assist too. brk [left, right] 0..1: wheel brakes; null: parking brake on. */
+export const hands = (o = {}) => ({coll: 0, lever: null, brk: null, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, wind: 1, ...o});
 
 // what the rotor does with a blade pitch: thrust and torque from blade element and momentum theory, with inflow as a state
 function rotor(om, collPct, lam, vx, vy, vUp, hub) {
@@ -114,7 +117,13 @@ function assist(s, c, dt, air) {
   const ped = clamp((want * F.Izz - air.yaw) / (F.pedalN * F.pedalIn * F.arm) / Math.max(0.4, (s.om / F.om0) ** 2), -1, 1);
   // lever: climb rate, then height hold. It settles softly the last few metres.
   let coll = s.coll;
-  if (s.ground) {
+  if (c.lever !== null) {
+    // the lever's position is the collective. Assist only trims it, within F.trim: it damps the climb, and holds the height once the lever and the aircraft are both still.
+    if (Math.abs(c.lever - (a.lref ?? -99)) > 0.8) { a.lref = c.lever; a.still = 0; a.alt = null; } else a.still = (a.still ?? 0) + dt;
+    if (!s.ground && a.alt === null && a.still > 0.6 && Math.abs(s.vh) < 0.4) { a.alt = s.h; a.hi = 0; }
+    const e = a.alt === null ? 0 : a.alt - s.h; a.hi = a.alt === null ? 0 : clamp((a.hi ?? 0) + 1.2 * e * dt, -F.trim, F.trim);
+    coll = c.lever + (s.ground ? 0 : clamp(5 * e + a.hi - (a.alt === null ? 1.5 : 6) * s.vh, -F.trim, F.trim)); a.ic = coll;
+  } else if (s.ground) {
     a.alt = null; coll += (c.climb > 0.05 ? 16 * c.climb * (s.light > 0.3 ? 1 : 0.45) : -22) * dt;
   } else {
     let vT2 = c.climb * Math.min(3, 0.9 + 0.4 * s.agl);
@@ -123,7 +132,7 @@ function assist(s, c, dt, air) {
     a.ic = (s.sas.ic ?? s.coll) + 7 * (vT2 - s.vh) * dt; a.ic = clamp(a.ic, 8, 96);
     coll = a.ic + 10 * (vT2 - s.vh);
   }
-  if (s.ground) a.ic = coll;
+  if (s.ground) a.ic = coll; if (c.lever === null) a.lref = null;
   return {sas: a, lon, lat, ped, coll: clamp(coll, 0, 100)};
 }
 
@@ -184,7 +193,7 @@ export function step(s, c, dt) {
   let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * at(F.Mq) * s.q * nr + F.stabM * u * Math.abs(u);
   let N = m.torque - F.arm * (tail + finY) + F.Izz * (at(F.Nr) * s.r + at(F.Nv) * v);
 
-  // ---- wheels: spring and damper, brakes on
+  // ---- wheels: spring and damper. Brakes on, or free to roll with a brake per main wheel and a castering tail wheel
   let light = 0; let touch = false; let ext = 0; let agl = 99;
   F.wheels.forEach(([x, y], i) => {
     const z = F.cgH + F.strut; // the wheel hangs this far below the centre of gravity
@@ -196,8 +205,10 @@ export function step(s, c, dt) {
     const c0 = -high; let f = spring[i] * c0 + (c0 > 0.2 ? spring[i] * 6 * (c0 - 0.2) : 0) + damper[i] * vz;
     if (f <= 0) return;
     f = Math.min(f, K.weight * 4); touch = true; light += f / K.weight;
-    const sn = s.vn + pv[0]; const se = s.ve + pv[1]; const g = -0.7 * f / (Math.hypot(sn, se) + 0.12);
-    const b = toBody(g * sn, g * se, -f);
+    const sn = s.vn + pv[0]; const se = s.ve + pv[1]; const grip = (k) => (-k * f) / (Math.hypot(sn, se) + 0.12);
+    let gn = grip(F.grip) * sn; let ge = grip(F.grip) * se;
+    if (c.brk) { const along = sn * cps + se * sps; const side = -sn * sps + se * cps; const ka = grip(F.roll + (i < 2 ? (F.grip - F.roll) * c.brk[y > 0 ? 1 : 0] : 0)) * along; const ks = grip(i < 2 ? F.grip : F.roll) * side; gn = ka * cps - ks * sps; ge = ka * sps + ks * cps; }
+    const b = toBody(gn, ge, -f);
     fx += b[0]; fy += b[1]; fz += b[2];
     L += y * b[2] - z * b[1]; M += z * b[0] - x * b[2]; N += x * b[1] - y * b[0];
   });

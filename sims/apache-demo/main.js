@@ -6,6 +6,7 @@ import {WORK} from '../apache-shared/aircraft.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHASE, CTL, FLY_SCALE, HUD, KEYS, makeFly} from './fly.js';
+import {PANEL, makeSetup} from './setup.js';
 
 const Q = new URLSearchParams(location.search);
 const IDLE = Number(Q.get('idle') || 25);
@@ -45,6 +46,7 @@ app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"
   <dt class="desk">Drag</dt><dd class="desk">orbit</dd><dt class="desk">Scroll</dt><dd class="desk">zoom</dd><dt class="desk">H</dt><dd class="desk">hide the panels</dd><dt class="desk">Esc</dt><dd class="desk">close this</dd>
   <dt class="touch">Drag</dt><dd class="touch">orbit</dd><dt class="touch">Pinch</dt><dd class="touch">zoom</dd>
   <dt>Parts</dt><dd>open one, then show it alone</dd><dt>Views</dt><dd>move the camera</dd><dt class="desk">Sliders</dt><dd class="desk">rotor, then collective, or explode</dd><dt class="touch">Run</dt><dd class="touch">start-up, rotor, explode, x-ray</dd><dt>Fly</dt><dd>fly the aircraft yourself</dd></dl>${KEYS}</div>
+ ${PANEL}
 </div>
 <div id="ring"></div><svg id="cur" viewBox="0 0 26 26"><path d="M4 2l17 10-8 1.6-4 7.4z" fill="#1b1e1c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 
@@ -289,9 +291,10 @@ $('#explode').addEventListener('input', (e) => { takeOver(); act.explode(Number(
 const keys = (on) => { $('#keys').hidden = !on; $('#help').setAttribute('aria-expanded', on); };
 $('#help').addEventListener('click', () => { takeOver(); keys($('#keys').hidden); });
 canvas.addEventListener('pointerdown', () => keys(false));
-addEventListener('keydown', (e) => { takeOver(); if (flying === 2 && pilot.key(e, true)) return; if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
+addEventListener('keydown', (e) => { takeOver(); if (setup.key(e)) return; if (flying === 2 && pilot.key(e, true)) return; if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
 addEventListener('keyup', (e) => { if (flying === 2) { pilot.key(e, false); lastInput = T; } });
-const pilot = makeFly({$, onInput: () => takeOver()});
+const pilot = makeFly({$, onInput: () => takeOver(), camera: () => act.view(view === 'chase' ? 'hero' : 'chase'), look: (x, y) => { off.az -= x * 70; off.el = clamp(off.el + y * 45, -40, 80); }});
+const setup = makeSetup({$, io: pilot.io, onInput: () => takeOver(), onOpen: () => keys(false)});
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
 canvas.addEventListener('pointermove', (e) => {
@@ -352,6 +355,7 @@ const frame = (now) => {
   if (AP.on) tour(); else if (!tourDue && T - lastInput > IDLE * (flying && pilot.c.power ? 3 : 1)) startTour(); // a running aircraft gets three times as long
   if (sAnim) { const a = sAnim; const k = clamp((T - a.t0) / a.dur); s = lerp(a.from, a.to, a.dur > 5 ? k : ease(k)); if (k >= 1) { sAnim = null; a.then?.(); } }
 
+  const hand = pilot.io.poll(dt); if (setup.open) { setup.draw(); if (hand.moved) lastInput = T; }
   if (flying === 2) pilot.step(dt);
   const m = flying === 2 ? pilot.read() : state(s);
   const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
@@ -403,5 +407,5 @@ await ready;
   while (!done) { const p = programs(); const n = p.filter((q) => q.isReady?.() ?? true).length; step(0.45 + 0.5 * (p.length ? n / p.length : 0)); await Promise.race([warming, new Promise((r) => setTimeout(r, 60))]); }
   step(0.97);
 }
-window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot};
+window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot, setup};
 last = performance.now(); requestAnimationFrame(frame);

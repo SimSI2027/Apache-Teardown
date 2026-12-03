@@ -190,7 +190,8 @@ Checks against published numbers:
 | Yaw after 2 s with the pedals centred | 22°/s | 24°/s from the flight derivatives |
 
 Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.
-The Apache has wheels, not skids: two main wheels and a tail wheel, brakes on.
+The Apache has wheels, not skids: two main wheels and a tail wheel. The parking brake is on unless a visitor with toe brakes lets it off; then the wheels roll (2% drag, approx.), each main wheel has its own brake and the tail wheel swivels.
+With a real throttle lever in Assist, the lever is the collective and Assist adds or takes at most 4% (invented) to damp the climb and hold the height.
 Assist is our own simple stability system, not the aircraft's. Raw switches it off.
 
 ## Sources

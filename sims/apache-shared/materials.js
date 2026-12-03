@@ -80,9 +80,27 @@ function skinTexture(size, aniso = 16) {
     x.fillStyle = g;
     x.fillRect(px, py, (0.004 + R() * 0.012) * m, l);
   }
+  // mottling a hand wide, and long faint rain streaks: the skin never has one flat tone
+  for (let i = 0; i < 900; i++) {
+    const px = R() * 4.8 * m; const py = R() * 2.4 * m; const r = (0.02 + R() * R() * 0.14) * m; const dark = R() < 0.62;
+    const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, dark ? `rgba(92,128,150,${0.12 + 0.3 * R()})` : `rgba(206,128,112,${0.1 + 0.22 * R()})`); g.addColorStop(1, dark ? 'rgba(92,128,150,0)' : 'rgba(206,128,112,0)');
+    x.fillStyle = g; x.save(); x.translate(px, py); x.scale(1, 0.5 + R()); x.translate(-px, -py); x.fillRect(px - r, py - r, 2 * r, 2 * r); x.restore();
+  }
+  for (let i = 0; i < 1100; i++) {
+    const px = R() * W; const l = (0.1 + R() * R() * 0.8) * m; const py = R() * H - l * 0.3; const v = R() < 0.65 ? '84,128,150' : '212,128,112';
+    const g = x.createLinearGradient(0, py, 0, py + l); g.addColorStop(0, `rgba(${v},0)`); g.addColorStop(0.15, `rgba(${v},${0.12 + 0.34 * R()})`); g.addColorStop(1, `rgba(${v},0)`);
+    x.fillStyle = g; x.fillRect(px, py, (0.003 + R() * R() * 0.026) * m, l);
+  }
   const line = (x0, y0, x1, y1) => {
-    x.strokeStyle = 'rgba(84,122,140,0.5)'; x.lineWidth = 0.03 * m;
+    x.strokeStyle = 'rgba(100,122,140,0.26)'; x.lineWidth = 0.026 * m;
     x.beginPath(); x.moveTo(x0 * m, y0 * m); x.lineTo(x1 * m, y1 * m); x.stroke();
+    // dirt gathers along the seam in uneven patches, and runs down from the level ones
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    for (let d = 0; d < len; d += 0.05) {
+      const k = d / len; const px = (x0 + (x1 - x0) * k) * m; const py = (y0 + (y1 - y0) * k) * m; const q = (0.02 + R() * 0.07) * m; const a = R() * R() * 0.5;
+      const g = x.createRadialGradient(px, py, 0, px, py, q); g.addColorStop(0, `rgba(70,126,150,${a})`); g.addColorStop(1, 'rgba(70,126,150,0)'); x.fillStyle = g; x.fillRect(px - q, py - q, 2 * q, 2 * q);
+      if (y0 === y1 && R() < 0.3) { const l = (0.05 + R() * 0.3) * m; const h = x.createLinearGradient(0, py, 0, py + l); h.addColorStop(0, `rgba(66,126,150,${0.15 + 0.3 * R()})`); h.addColorStop(1, 'rgba(66,126,150,0)'); x.fillStyle = h; x.fillRect(px, py, (0.003 + R() * 0.014) * m, l); }
+    }
     x.strokeStyle = 'rgb(58,52,168)'; x.lineWidth = Math.max(1.4, 0.0085 * m);
     x.beginPath(); x.moveTo(x0 * m, y0 * m); x.lineTo(x1 * m, y1 * m); x.stroke();
   };
@@ -117,6 +135,11 @@ function skinTexture(size, aniso = 16) {
     const b = R() < 0.5 ? YS[(R() * YS.length) | 0] + (R() - 0.5) * 0.03 : R() * 2.4;
     x.fillStyle = `rgba(196,122,110,${0.25 + 0.4 * R()})`;
     x.fillRect(a * m, b * m, (0.002 + R() * 0.008) * m, (0.002 + R() * 0.005) * m);
+  }
+  // scuffs: short bright scratches where boots, tools and covers rub
+  for (let i = 0; i < 260; i++) {
+    const px = R() * W; const py = R() * H; const a = (R() - 0.5) * 1.2; const l = (0.01 + R() * R() * 0.07) * m;
+    x.strokeStyle = `rgba(222,134,104,${0.2 + 0.4 * R()})`; x.lineWidth = Math.max(0.8, (0.001 + R() * 0.0025) * m); x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -157,7 +180,12 @@ const SKIN_MAP = /* glsl */ `
 #else
   float gr = vn(vRest * vec3(1.3, 2.1, 1.7)) * 0.6 + vn(vRest * 5.0) * 0.4;
 #endif
-  diffuseColor.rgb *= (0.36 + tx.r) * (0.74 + 0.52 * gr);
+  diffuseColor.rgb *= max(0.2, 1.0 + (tx.r - 0.615) * 1.75) * (0.74 + 0.52 * gr);
+  // dirt is brown, worn paint is grey; soot trails back from the exhausts onto the boom
+  diffuseColor.rgb *= mix(vec3(0.985, 0.975, 0.93), vec3(1.0), smoothstep(0.36, 0.64, tx.r));
+#ifndef LITE
+  diffuseColor.rgb *= 1.0 - 0.34 * spot(vec3(9.3, 2.15, 0.6), vec3(1.5, 0.42, 0.6)) * (0.6 + 0.6 * gr);
+#endif
   diffuseColor.rgb *= mix(vec3(0.80, 0.79, 0.775), vec3(1.0), smoothstep(0.7, 1.75, vRest.y));`;
 
 const SKIN_BUMP = /* glsl */ `#include <normal_fragment_maps>

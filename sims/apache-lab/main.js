@@ -31,6 +31,7 @@ window.LAB = {
       const c = m.userData.cls;
       m.visible = !skip.includes(c) && !hide.some((h) => m.parent.name.startsWith(h));
       m.material = mode === 'id' && c === 'in' ? flat.in : flat.out;
+      if (mode === 'part') { const i = st.craft.nodes.findIndex((n) => n.g === m.parent) + 1; m.material = new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB((i >> 4) / 16 + 0.03, (i & 15) / 16 + 0.03, c === 'in' ? 1 : 0, THREE.SRGBColorSpace), side: THREE.DoubleSide}); }
     }
     const tm = st.renderer.toneMapping;
     st.renderer.toneMapping = THREE.NoToneMapping;
@@ -55,7 +56,7 @@ window.LAB = {
       tele.fov = (2 * Math.atan(innerHeight / 2 / q.F) * 180) / Math.PI; tele.aspect = innerWidth / innerHeight; tele.updateProjectionMatrix();
       const t = new THREE.Vector3(0, q.cy, q.cz); tele.position.copy(t).addScaledVector(f, -q.D); tele.lookAt(t); tele.rotateZ(q.roll); tele.updateMatrixWorld();
       c = tele;
-    } else { st.frame(v, cam); for (const m of st.craft.meshes) { const k = m.userData.cls; m.material = mode === 'id' && k === 'in' ? flat.in : flat.out; } }
+    } else if (mode === 'part') { const k = st.craft.meshes.map((m) => [m.material, m.visible]); st.frame(v, cam); st.craft.meshes.forEach((m, i) => { [m.material, m.visible] = k[i]; }); } else { st.frame(v, cam); for (const m of st.craft.meshes) { const k = m.userData.cls; m.material = mode === 'id' && k === 'in' ? flat.in : flat.out; } }
     st.renderer.setRenderTarget(null);
     st.renderer.render(st.scene, c);
     for (const [m, [a, b]] of keep) { m.material = a; m.visible = b; }
@@ -63,6 +64,7 @@ window.LAB = {
     st.floor.visible = st.shade.visible = true;
     st.scene.background = bg;
   },
+  names: () => st.craft.nodes.map((n, i) => n.name || `(${i})`),
   /** Bounding box in aircraft metres of the nodes whose name starts with one of the prefixes. */
   bounds(names, o = {}) {
     st.craft.pose(this.view(o));

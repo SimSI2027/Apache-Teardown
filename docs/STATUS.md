@@ -25,6 +25,20 @@
 - **New, driven by the model:** the legs extend 13 cm and the tailplane tilts 26° when the aircraft leaves the ground.
 - The hub is at 3.73 m, not the photo's 3.80, to stay inside the 3% proportion rule.
 
+### Phase 2, density and checklist: 0.197 of the bounding box (target 0.21, missed by 0.013)
+| Mechanism share | Before | After | Target |
+|---|---|---|---|
+| Of the bounding box | 0.171 (0.181 before phase 1's shape changes) | **0.197** | 0.21 |
+| Of the silhouette | 0.647 | **0.751** | 0.59 (the drawing: 0.74) |
+
+- The openings now match the drawing: the cockpit side skin under the windows, the roof behind the cockpit, both halves of the spine, the port half of the belly and the boom end, the ventral antenna fairing, the nacelle's inner side, the top of the exhaust box, the radome's port half.
+- **Why it misses:** the aircraft's silhouette fills 0.26 of its box in this view, so even a fully open aircraft could only reach 0.26. The 1 px whip antenna on the fin is in the box and takes about 14% of it. Left out, the share would be 0.23, the drawing's own number. The whip is real (the front photo shows it is longer than ours), so it stays, and so does the test.
+- Each opening is now its own part that truly goes away, where it used to be painted see-through but still drawn. The test hides whole parts only, so before this change it did not count such openings. The split alone changes no score (0.1706 on the old shapes, both ways).
+- Nothing in the test changed except one line in the lab page: a new part-by-part view I used to find what was covered.
+- Final checklist, one pass over `review/round4/stack_view.jpg`: 1 yes, 2 yes on the new front photo (0.910; the old AH-64A drawing scores 0.747), 3 yes, 4 yes, 5 yes, 6 yes, 7 yes, **8 partial** (the photo's skin is more weathered), 9 yes, 10 yes, 11 yes, 12 yes on its own bar (0.18).
+- Line 1's camera is now the photo's: 27 degrees off the nose, on its wheels, aircraft 66% of the frame. The photo is not a true projection (the starboard wheel and hub miss by 145 and 205 px), so the yaw comes from a best fit.
+- Rebuilt from close-up photos: the sensor turret windows and arms, the pilot's sensor box, rotor head ribs, de-ice cables, flush blade bolts, 30 small exterior fittings a side.
+
 ## Merged run (2026-12-02), finished
 
 - **Phase A: done.** Model in `sims/apache-shared/model.js`, 11 hand checks pass (`node sims/tests/model.test.mjs`). Aircraft built from code in `sims/apache-shared/`.

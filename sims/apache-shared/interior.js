@@ -10,6 +10,14 @@ const Z = V(0, 0, 1);
 const TC = V(0.295, 1.615, 0); // turret centre
 const D = Math.PI / 180;
 
+/** A flat outline in the front view (points are [z, y]), extruded forward from x by d. */
+const slab = (p, m, pts, x, d, bevel = 0.006) => {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), {depth: d - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 10});
+  g.rotateY(-Math.PI / 2); g.translate(x - bevel, 0, 0); p.add(g, m);
+};
+/** A rounded window outline around (z, y). */
+const pane = (z, y, w, h, r) => { const o = []; for (const [sx, sy, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 6; i++) { const t = ((a + i / 6) * Math.PI) / 2; o.push([z + sx * (w / 2 - r) + Math.cos(t) * r, y + sy * (h / 2 - r) + Math.sin(t) * r]); } return o; };
+
 export function buildInterior(node) {
   // ---------------------------------------------------------------- nose turret: two barrels on one bracket, slewing together
   const slew = (S) => about(TC, Y, S.slew.az * D).multiply(about(TC, Z, S.slew.el * D));
@@ -19,11 +27,16 @@ export function buildInterior(node) {
       p.side = sd;
       p.lathe('turret', [[0.055, 0.0], [0.055, 0.262], [0.07, 0.27], [0.2, 0.275], [0.27, 0.262], [0.325, 0.22], [0.352, 0.15], [0.36, 0]], TC, Z, 48);
       p.rbox('turret', 0.2, 0.36, 0.24, 0.07, TC.x - 0.16, TC.y, 0.19);
-      const win = (y, r, sc, m = 'lens') => {
-        const g = new THREE.CylinderGeometry(r, r, 0.014, 32); g.rotateZ(Math.PI / 2); g.scale(1, sc, 1);
-        p.add(g, 'antenna', p.at(TC.x - 0.262, TC.y + y, 0.19)); const h = new THREE.SphereGeometry(r * 0.85, 28, 18); h.scale(0.34, sc, 1); p.add(h, m, p.at(TC.x - 0.262, TC.y + y, 0.19));
-      };
-      if (sd > 0) { win(0.082, 0.085, 0.95); win(-0.082, 0.085, 0.95, 'lens'); } else win(0, 0.095, 1.75);
+      // windows as on the real sight: a tall split oval on one drum, one large framed pane on the other
+      const wx = TC.x - 0.255;
+      if (sd > 0) {
+        slab(p, 'antenna', pane(0.2, TC.y + 0.01, 0.15, 0.31, 0.074), wx, 0.016);
+        slab(p, 'lens', pane(0.2, TC.y + 0.086, 0.122, 0.13, 0.058), wx - 0.012, 0.01, 0.003); slab(p, 'lens', pane(0.2, TC.y - 0.066, 0.122, 0.13, 0.058), wx - 0.012, 0.01, 0.003);
+      } else {
+        slab(p, 'antenna', [[0.1, TC.y - 0.15], [0.29, TC.y - 0.15], [0.31, TC.y - 0.02], [0.27, TC.y + 0.12], [0.22, TC.y + 0.165], [0.16, TC.y + 0.165], [0.11, TC.y + 0.1], [0.09, TC.y - 0.02]], wx, 0.016);
+        slab(p, 'lens', [[0.112, TC.y - 0.136], [0.278, TC.y - 0.136], [0.296, TC.y - 0.02], [0.258, TC.y + 0.112], [0.214, TC.y + 0.15], [0.166, TC.y + 0.15], [0.122, TC.y + 0.092], [0.104, TC.y - 0.02]], wx - 0.012, 0.01, 0.003);
+        p.cyl('lens', V(wx - 0.005, TC.y - 0.185, 0.14), V(wx - 0.02, TC.y - 0.185, 0.14), 0.018, 0.016, 16);
+      }
       p.bolts('antenna', V(TC.x, TC.y, 0.335), Z, 0.12, 8, 0.008, 0.02);
     });
     node(`optics${sd > 0 ? 'P' : 'S'}`, {inside: true, ex: [-1.35, -0.05, 0.15 * sd], open: {nose: [-0.42, 0, 0.08 * sd]}, local: slew}, (p) => {
@@ -43,7 +56,9 @@ export function buildInterior(node) {
   // pilot's night sensor on top
   node('pnvs', {ex: [-0.7, 0.5, 0], open: {nose: [-0.05, 0.3, 0]}, local: (S) => about(V(0.34, 2.05, 0), Y, S.slew.az * 1.25 * D)}, (p) => {
     p.lathe('turret', [[0, 0.15], [0.02, 0.165], [0.05, 0.16]], V(0.34, 1.93, 0), Y, 32);
-    p.rbox('turret', 0.27, 0.22, 0.28, 0.03, 0.3, 2.075, 0); p.rbox('antenna', 0.02, 0.13, 0.12, 0.02, 0.162, 2.065, 0.04); p.rbox('lens', 0.016, 0.1, 0.09, 0.02, 0.156, 2.065, 0.04); p.rbox('turret', 0.14, 0.15, 0.06, 0.02, 0.34, 2.05, 0.16);
+    p.rbox('turret', 0.27, 0.075, 0.44, 0.02, 0.33, 1.975, 0); slab(p, 'turret', [[-0.21, 1.97], [0.21, 1.97], [0.2, 2.1], [0.15, 2.185], [-0.15, 2.185], [-0.2, 2.1]], 0.46, 0.27, 0.012);
+    slab(p, 'antenna', pane(0.06, 2.085, 0.12, 0.15, 0.056), 0.2, 0.014, 0.004); slab(p, 'lens', pane(0.06, 2.085, 0.096, 0.126, 0.046), 0.19, 0.01, 0.003); slab(p, 'lens', [[-0.14, 2.03], [-0.06, 2.03], [-0.05, 2.14], [-0.13, 2.15]], 0.19, 0.008, 0.002);
+    for (const [z, y] of [[-0.17, 2.01], [0.17, 2.01], [-0.13, 2.16], [0.13, 2.16]]) p.cyl('antenna', V(0.2, y, z), V(0.184, y, z), 0.009, 0.009, 8);
     p.bolts('antenna', V(0.3, 2.155, 0), Y, 0.1, 4, 0.007, 0.008);
   });
   node('noseBay', {ex: [-0.3, 0.1, 0]}, (p) => {
@@ -51,8 +66,8 @@ export function buildInterior(node) {
       p.rbox(m, w, h, d, 0.014, x, y, z); for (const k of [-0.25, 0.05, 0.3]) p.cyl('brass', V(x + k * w, y, z + (z > 0 ? 1 : -1) * d * 0.5), V(x + k * w, y, z + (z > 0 ? 1 : -1) * (d * 0.5 + 0.02)), 0.014, 0.012, 8);
     }
     p.n('nose boxes', 5);
-    for (const z of [0.36, 0.44]) p.tube('wire', [[0.6, 1.5, z], [0.8, 1.78, z + 0.03], [1.05, 1.78, z], [1.2, 1.6, z]], 0.01, 18);
-    p.tube('hose', [[0.58, 1.4, 0.3], [0.8, 1.48, 0.42], [1.2, 1.4, 0.44]], 0.02, 16); p.box('bay', 0.02, 0.7, 0.96, 1.235, 1.62, 0);
+    for (const z of [0.3, 0.36]) p.tube('wire', [[0.74, 1.52, z], [0.84, 1.72, z + 0.02], [1.05, 1.74, z], [1.2, 1.6, z]], 0.01, 18);
+    p.tube('hose', [[0.74, 1.42, 0.28], [0.86, 1.48, 0.34], [1.2, 1.4, 0.36]], 0.02, 16); p.box('bay', 0.02, 0.7, 0.96, 1.235, 1.62, 0);
   });
   // ---------------------------------------------------------------- gun under the nose: exterior shape, follows the sensors
   const GC = V(2.42, 0.95, 0);
@@ -99,6 +114,16 @@ export function buildInterior(node) {
       p.box('bay', 1.02, 0.018, 1.06, x + 0.02, y - 0.04, 0);
     });
   }
+  // the cockpit's port side behind the skin: sill beam, posts, breaker panels, glare shields, hatch struts (drawing 33 to 42)
+  for (const sd of [1, -1]) node(`sidewall${sd > 0 ? 'P' : 'S'}`, {ex: [-0.2, 0.6, 0.7 * sd]}, (p) => {
+    p.side = sd;
+    const q = (x, y, d = 0.045) => V(x, y, zSide(x, y) - d);
+    for (const [a, b, r] of [[[1.62, 1.83], [2.2, 1.89], 0.018], [[2.2, 1.89], [3.9, 1.985], 0.018], [[2.71, 1.95], [2.7, 2.8], 0.02], [[3.9, 1.98], [3.9, 2.82], 0.02], [[1.7, 2.42], [2.7, 2.81], 0.014], [[2.7, 2.82], [3.9, 2.83], 0.016], [[2.2, 1.89], [2.68, 2.22], 0.012]]) p.cyl('rib', q(...a), q(...b), r, r, 8);
+    for (const [x, y, w, h] of [[2.95, 2.0, 0.34, 0.12], [3.45, 2.05, 0.3, 0.14], [1.55, 1.84, 0.3, 0.1]]) { const c = q(x, y, 0.1); p.rbox('dark', w, h, 0.07, 0.008, c.x, c.y, c.z, 0, 0, 0.05); for (let i = 0; i < 6; i++) for (const k of [-1, 1]) p.cyl('line', V(x + (i - 2.5) * w * 0.15, y + k * h * 0.2, c.z + 0.034), V(x + (i - 2.5) * w * 0.15, y + k * h * 0.2, c.z + 0.046), 0.008, 0.007, 6); }
+    p.cyl('steel', q(3.0, 2.76, 0.07), q(3.55, 2.5, 0.07), 0.012, 0.012, 8); p.cyl('dark', q(3.55, 2.5, 0.07), q(3.8, 2.38, 0.07), 0.018, 0.018, 10);
+    p.tube('wire', [q(1.62, 1.79, 0.1), q(2.1, 1.84, 0.07), q(3.0, 1.91, 0.06), q(3.85, 1.95, 0.06)], 0.012, 30); p.tube('hose', [q(2.4, 1.86, 0.08), q(3.1, 1.88, 0.08), q(3.8, 1.9, 0.08)], 0.014, 20);
+    p.n('breaker panels', 3); p.n('hatch struts');
+  });
   node('screenWall', {ex: [-0.3, 1.2, 0]}, (p) => { p.rbox('armour', 0.03, 0.7, 0.86, 0.01, 2.62, 1.72, 0, 0, 0, -0.12); p.shell('glass', 'glass', (u, v) => V(2.66 + u * 0.1, 2.08 + u * 0.66, (v * 2 - 1) * 0.42), 0, 1, 1, 0.01, 0.99, 1, 0); });
   node('bulkhead', {ex: [0, 0, 0]}, (p) => { 
     const w = (y) => (y > 1.9 ? zSide(3.66, y) : 0.6) - 0.05;

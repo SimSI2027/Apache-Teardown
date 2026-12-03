@@ -56,14 +56,14 @@ export function buildRotor(add) {
     const r = 0.47 + 0.186 * Math.sign(cr) * Math.abs(cr) ** 0.8;
     return V(RC.x + Math.cos(a) * r * clamp(v * 14), RC.y - 0.228 * Math.sign(sr) * Math.abs(sr) ** 0.9, RC.z + Math.sin(a) * r * clamp(v * 14) * 1);
   };
-  node('radomeP', {panel: true, cut: 'radome', ex: [-0.1, 3.75, 0.55], open: {head: [0, 0.42, 0.0]}}, (p) => p.shell('skin2|radome', 'dark|radome', dome, 0.35, Math.PI - 0.25, 30, 0, 0.82, 26, 0.022, false, 'skin2|radome'));
+  node('radomeP', {panel: true, cut: 'radome', ex: [-0.1, 3.75, 0.55], open: {head: [0, 0.42, 0.0]}}, (p) => p.shell('skin2|radome', 'dark|radome', dome, 0.02, Math.PI + 0.12, 36, 0, 0.86, 26, 0.022, false, 'skin2|radome'));
   node('radomeS', {ex: [0, 3.35, -0.3], open: {head: [0, 0.42, 0]}}, (p) => {
-    p.shell('skin2', 'dark', dome, Math.PI - 0.244, Math.PI * 2 + 0.344, 40, 0, 0.82, 26, 0.022, false, 'skin2');
-    p.shell('skin2', 'dark', dome, 0, Math.PI * 2, 56, 0.822, 1, 6, 0.022, false, 'skin2');
-    for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283; const q = dome(a, 0.8); p.cyl('antenna', q, q.clone().add(V(Math.cos(a) * 0.004, -0.003, Math.sin(a) * 0.004)), 0.008, 0.007, 6); }
+    p.shell('skin2', 'dark', dome, Math.PI + 0.126, Math.PI * 2 + 0.014, 34, 0, 0.86, 26, 0.022, false, 'skin2');
+    p.shell('skin2', 'dark', dome, 0, Math.PI * 2, 56, 0.862, 1, 6, 0.022, false, 'skin2');
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283; const q = dome(a, 0.84); p.cyl('antenna', q, q.clone().add(V(Math.cos(a) * 0.004, -0.003, Math.sin(a) * 0.004)), 0.008, 0.007, 6); }
   });
   node('radar', {ex: [0, 3.05, 0], open: {head: [0, 0.42, 0]}}, (p) => {
-    p.lathe('rib', [[0, 0.3], [0.02, 0.34], [0.04, 0.34], [0.05, 0.1], [0.12, 0.1]], V(4.96, 4.355, 0), Y, 32);
+    p.lathe('rib', [[0, 0.36], [0.02, 0.4], [0.04, 0.4], [0.05, 0.1], [0.12, 0.1]], V(4.96, 4.385, 0), Y, 32);
     // antenna slab on its turntable, electronics behind it
     p.rbox('box', 0.06, 0.2, 0.98, 0.015, 4.84, 4.58, 0, 0, 0.5, 0.1);
     for (let i = 0; i < 11; i++) p.box('line', 0.008, 0.17, 0.012, 4.805 + (i - 5) * 0.0405, 4.585, (5 - i) * 0.074 + 0.02, 0, 0.5, 0.1);
@@ -71,6 +71,10 @@ export function buildRotor(add) {
     p.tube('line', [[5.15, 4.67, 0.2], [5.28, 4.71, 0.16], [5.4, 4.65, 0.0], [5.36, 4.49, -0.08]], 0.035, 20, 10);
     for (const z of [-0.2, 0, 0.14]) p.tube('wire', [[5.0, 4.47, z], [5.02, 4.43, z + 0.04], [4.96, 4.39, z * 0.4]], 0.01, 10);
     p.n('radar boxes', 4);
+    // more of the drawing's radome avionics: a second deck of boxes, waveguide, cable loops to the turntable
+    p.rbox('box', 0.2, 0.16, 0.24, 0.015, 5.28, 4.56, -0.2); p.rbox('dark', 0.16, 0.18, 0.18, 0.012, 5.1, 4.56, -0.4); p.rbox('box', 0.2, 0.15, 0.16, 0.012, 5.2, 4.54, 0.4); p.rbox('rib', 0.5, 0.02, 0.8, 0.008, 5.16, 4.45, 0);
+    for (const z of [-0.36, -0.12, 0.12, 0.36]) { p.cyl('steel', V(5.0, 4.44, z), V(4.88, 4.56, z * 0.9), 0.012, 0.012, 8); p.cyl('brass', V(5.19, 4.5, z * 0.7), V(5.215, 4.5, z * 0.7), 0.014, 0.012, 8); }
+    p.tube('line', [[4.88, 4.64, 0.36], [4.98, 4.72, 0.36], [5.1, 4.71, 0.3], [5.16, 4.66, 0.22]], 0.022, 18, 8); p.tube('wire', [[5.2, 4.47, 0.46], [5.05, 4.46, 0.5], [4.9, 4.47, 0.4], [4.86, 4.5, 0.25]], 0.011, 18);
   });
   // ---------------------------------------------------------------- swashplate: the lower ring stands still, the upper ring turns
   const lift = (S) => new THREE.Matrix4().makeTranslation(0, (S.coll / 63) * 0.05 - 0.02, 0);
@@ -122,7 +126,12 @@ export function buildRotor(add) {
     node(`arm${k}`, {ex: [0, 1.95, 0], exl: out(0.45), spins: rotSpin, local: feather}, (p) => {
       const q = P(p);
       q.rbox('head', 0.24, 0.21, 0.3, 0.04, 0, 0, 0.42); q.rbox('head', 0.3, 0.19, 0.5, 0.045, 0, 0, 0.72); q.rbox('head', 0.32, 0.2, 0.18, 0.04, 0, 0, 1.0);
-      for (const y of [0.098, 0.11, 0.122]) q.rbox('steel', 0.1, 0.006, 0.56, 0.002, 0, y, 0.64);
+      for (const y of [0.098, 0.108]) q.rbox(y > 0.1 ? 'antenna' : 'steel', 0.1, 0.006, 0.56, 0.002, 0, y, 0.64);
+      // side ribs, the blade-fold fork bolts and the standing de-ice cable clamps (close-ups: rotorhead_close, rotorhead_radome_crew)
+      for (const s of [1, -1]) { for (const z of [0.6, 0.72, 0.84]) q.rbox('head', 0.02, 0.15, 0.03, 0.006, s * 0.15, 0, z); q.cyl('steel', [s * 0.11, -0.125, 1.0], [s * 0.11, 0.125, 1.0], 0.016, 0.016, 12); q.cyl('head', [s * 0.11, 0.12, 1.0], [s * 0.11, 0.135, 1.0], 0.026, 0.024, 10); }
+      for (const z of [0.46, 0.66, 0.9]) q.cyl('steel', [0.0, 0.1, z], [0.0, 0.17, z], 0.006, 0.006, 6);
+      p.tube('wire', [pv(0.02, 0.17, 0.46), pv(0.04, 0.18, 0.56), pv(0.02, 0.165, 0.66), pv(0.05, 0.18, 0.78), pv(0.02, 0.165, 0.9), pv(0.1, 0.1, 1.08), pv(0.1, 0.06, 1.2)], 0.006, 30);
+      for (const z of [0.36, 0.54]) q.rbox('antenna', 0.018, 0.05, 0.018, 0.004, -0.11, 0.11, z);
       p.n('strap packs');
       q.cyl('steel', [0, -0.1, 1.02], [0, 0.1, 1.02], 0.032, 0.032, 14);
       // lead-lag link and the blade's root forks
@@ -164,7 +173,8 @@ export function buildRotor(add) {
       }, base);
       const q = P(p);
       q.rbox('blade', 0.24, 0.1, 0.3, 0.035, 0, 0, 1.3);
-      for (let i = 0; i < 8; i++) q.cyl('steel', [0.02 - (i % 2) * 0.1, -0.03, 1.34 + i * 0.045], [0.02 - (i % 2) * 0.1, 0.05, 1.34 + i * 0.045], 0.011, 0.011, 6);
+      // bolt heads lie almost flush in the blade root (close-up photos)
+      for (let i = 0; i < 8; i++) { const h = lerp(0.1, 0.05, clamp((0.24 + i * 0.045) / 0.55)) * 0.5; q.cyl('steel', [0.02 - (i % 2) * 0.1, -0.01, 1.34 + i * 0.045], [0.02 - (i % 2) * 0.1, h + 0.005, 1.34 + i * 0.045], 0.011, 0.011, 8); }
     });
   }
   // ---------------------------------------------------------------- tail rotor
@@ -174,7 +184,7 @@ export function buildRotor(add) {
     p.lathe('head', [[-0.06, 0.12], [0.0, 0.13], [0.05, 0.13], [0.07, 0.09], [0.34, 0.075]], V(TAIL.x, TAIL.y, 0.3), Z, 28);
     p.bolts('steel', V(TAIL.x, TAIL.y, 0.35), Z, 0.11, 10, 0.009, 0.012);
     // servo and bellcrank beside the mast
-    p.cyl('gearbox', V(TAIL.x - 0.16, 3.12, 0.3), V(TAIL.x - 0.16, 3.12, 0.52), 0.04, 0.04, 12); p.cyl('steel', V(TAIL.x - 0.16, 3.12, 0.52), V(TAIL.x - 0.16, 3.12, 0.6), 0.016, 0.016, 8);
+    p.cyl('head', V(TAIL.x - 0.16, 3.12, 0.3), V(TAIL.x - 0.16, 3.12, 0.52), 0.04, 0.04, 12); p.cyl('steel', V(TAIL.x - 0.16, 3.12, 0.52), V(TAIL.x - 0.16, 3.12, 0.6), 0.016, 0.016, 8);
     p.n('tail servo');
   });
   add('tailSwash', {ex: [1.1, 0.2, 1.25], spins: tSpin, open: {tail: [0, 0, 0.42]}}, (p) => {

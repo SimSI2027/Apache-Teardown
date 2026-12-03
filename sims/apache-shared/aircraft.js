@@ -13,7 +13,7 @@ import {buildInterior} from './interior.js';
 // which subsystems open which cut group
 const CUTS = {
   nose: ['nose', 'airframe'], cheek: ['airframe'], canopy: [], mid: ['drive', 'airframe'], boom: ['drive', 'airframe'], engine: ['engines', 'drive', 'airframe'], fin: ['tail', 'drive', 'airframe'],
-  wing: ['airframe'], mgb: ['drive'], radome: ['head', 'airframe'],
+  wing: ['airframe'], sill: ['airframe'], mgb: ['drive'], radome: ['head', 'airframe'],
 };
 export const WORK = ['input', 'engine2', 'gears', 'mast', 'tailshaft', 'finshaft'];
 // which parts belong to a subsystem's button (name prefixes), for Isolate and Alone
@@ -47,6 +47,13 @@ export function buildAircraft(opts = {}) {
     if (/^(igb|finShaft)/.test(name)) n.under = ['boom', 'fin'];
     nodes.push(n);
     if (name) byName[name] = n;
+    // skin that belongs to another opening becomes its own part, moving with this one, so an open bay really is open
+    const off = new Map();
+    for (const m of [...g.children]) { const t = m.userData.key.split('|')[1]; if (t && CUTS[t] && t !== o.cut) { if (!off.has(t)) off.set(t, []); off.get(t).push(m); } }
+    for (const [t, ms] of off) {
+      const h = new THREE.Group(); h.name = g.name; h.matrixAutoUpdate = false; h.add(...ms); root.add(h);
+      nodes.push({...n, g: h, cut: t, panel: true});
+    }
     return n;
   };
   buildAirframe(node);

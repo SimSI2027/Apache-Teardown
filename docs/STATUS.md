@@ -1,5 +1,13 @@
 # Status
 
+## Overnight run (2026-12-02, started 22:23)
+
+### Phase 0, privacy audit: done
+- All 3 commits (author and committer) are ED with the noreply email. No history rewrite was needed.
+- git name and email are set in this repo only.
+- Searched every tracked file, the whole history, commit messages, release notes and the page source for real names, personal emails, user paths and the machine name: 0 hits.
+- `media/*.jpg` carry no EXIF. The two v1.0 videos carried encoder tags only; they were re-uploaded without them (streams identical).
+
 ## Merged run (2026-12-02), finished
 
 - **Phase A: done.** Model in `sims/apache-shared/model.js`, 11 hand checks pass (`node sims/tests/model.test.mjs`). Aircraft built from code in `sims/apache-shared/`.

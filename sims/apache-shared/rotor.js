@@ -164,7 +164,7 @@ export function buildRotor(add) {
       }
     });
     node(`blade${k}`, {ex: [0, 1.95, 0], exl: out(1.35), spins: rotSpin, local: feather, blade: true}, (p) => {
-      blade(p, 'blade', 1.1, 7.315, 64, (r) => {
+      blade(p, 'blade|blades', 1.1, 7.315, 64, (r) => {
         const k1 = clamp((r - 1.1) / 0.55);
         const root = k1 * k1 * (3 - 2 * k1);
         const sw = Math.max(0, r - 6.86) * Math.tan((20 * Math.PI) / 180);
@@ -172,9 +172,9 @@ export function buildRotor(add) {
         return {c, le: lerp(0.12, 0.16, root) - sw, t: lerp(0.1, 0.05, root), tw: (-(9 * Math.PI) / 180) * (r / 7.315 - 0.75), mid: 0};
       }, base);
       const q = P(p);
-      q.rbox('blade', 0.24, 0.1, 0.3, 0.035, 0, 0, 1.3);
+      q.rbox('blade|blades', 0.24, 0.1, 0.3, 0.035, 0, 0, 1.3);
       // bolt heads lie almost flush in the blade root (close-up photos)
-      for (let i = 0; i < 8; i++) { const h = lerp(0.1, 0.05, clamp((0.24 + i * 0.045) / 0.55)) * 0.5; q.cyl('steel', [0.02 - (i % 2) * 0.1, -0.01, 1.34 + i * 0.045], [0.02 - (i % 2) * 0.1, h + 0.005, 1.34 + i * 0.045], 0.011, 0.011, 8); }
+      for (let i = 0; i < 8; i++) { const h = lerp(0.1, 0.05, clamp((0.24 + i * 0.045) / 0.55)) * 0.5; q.cyl('steel|blades', [0.02 - (i % 2) * 0.1, -0.01, 1.34 + i * 0.045], [0.02 - (i % 2) * 0.1, h + 0.005, 1.34 + i * 0.045], 0.011, 0.011, 8); }
     });
   }
   // ---------------------------------------------------------------- tail rotor

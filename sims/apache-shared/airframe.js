@@ -120,6 +120,8 @@ export function buildAirframe(node) {
     p.side = 1;
     // the chin plate between the two forward bays
     p.rbox('skin2', 0.5, 0.04, 0.8, 0.015, 1.1, 1.06, 0);
+    // the front of the chin: closes the step under the nose (close-up: tads_old_close)
+    p.rbox('skin2', 0.03, 0.22, 1.16, 0.012, 0.9, 1.15, 0, 0, 0, 0.12); p.rbox('skin2', 0.4, 0.03, 0.22, 0.01, 1.1, 1.07, 0.5); p.rbox('skin2', 0.4, 0.03, 0.22, 0.01, 1.1, 1.07, -0.5);
     // the ledge that wraps the turret
     for (const sd of [1, -1]) { p.side = sd; const g = new THREE.ExtrudeGeometry(new THREE.Shape([[0.15, 1.875], [0.29, 1.95], [0.43, 1.955], [0.45, 1.68], [0.385, 1.75], [0.17, 1.85]].map(([z, y]) => new THREE.Vector2(z, y))), {depth: 0.2, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 2}); g.rotateY(-Math.PI / 2); g.translate(0.6, 0, 0); p.add(g, 'skin2'); for (const [z, y] of [[0.3, 1.91], [0.41, 1.91], [0.42, 1.74]]) p.cyl('antenna', V(0.39, y, z), V(0.38, y, z), 0.01, 0.01, 8); }
     p.side = 1;
@@ -262,14 +264,17 @@ export function buildAirframe(node) {
       p.side = sd;
       for (const x of [0.95, 1.4, 1.9, 2.36, 2.85, 3.35, 3.95, 4.5, 5.1, 5.6]) p.frame('rib', cheek, x, 0.05, 0.95, 30, 0.045, 0.01, T + 0.012);
       for (const v of [0.12, 0.3, 0.5, 0.72, 0.9]) p.stringer('rib', cheek, v, 0.96, 5.6, 18, 0.016, T + 0.016);
-      p.box('bay', 3.0, 0.012, 0.36, 2.55, 1.03, 0.8); p.box('bay', 1.5, 0.012, 0.3, 4.75, 1.0, 0.76); p.box('bay', 1.2, 0.01, 0.28, 4.65, 1.32, 0.74);
-      for (const [x, y, w, h, m] of [[4.32, 1.15, 0.5, 0.26, 'box'], [4.88, 1.14, 0.48, 0.24, 'dark'], [4.3, 1.46, 0.44, 0.24, 'dark'], [4.84, 1.46, 0.5, 0.25, 'box']]) { p.rbox(m, w, h, 0.26, 0.012, x, y, 0.76); for (const k of [-0.3, -0.1, 0.1]) p.cyl('brass', V(x + k * w, y - h * 0.2, 0.89), V(x + k * w, y - h * 0.2, 0.91), 0.016, 0.014, 10); for (let j = 0; j < 4; j++) p.box('line', w * 0.4, 0.006, 0.006, x + w * 0.2, y + h * (0.05 + j * 0.09), 0.892); for (const k of [-0.44, 0.44]) p.cyl('steel', V(x + k * w, y + h * 0.5, 0.86), V(x + k * w, y + h * 0.5 + 0.02, 0.86), 0.012, 0.012, 6); }
+      p.box('bay', 0.5, 0.012, 0.22, 1.45, 1.03, 0.73); p.box('bay', 2.35, 0.012, 0.31, 2.88, 1.03, 0.775); p.box('bay', 0.9, 0.012, 0.28, 4.48, 1.0, 0.76); p.box('bay', 0.9, 0.01, 0.26, 4.5, 1.32, 0.74);
+      for (const [x, y, w, h, m] of [[4.32, 1.15, 0.5, 0.26, 'box'], [4.8, 1.14, 0.44, 0.24, 'dark'], [4.3, 1.46, 0.44, 0.24, 'dark'], [4.8, 1.46, 0.46, 0.25, 'box']]) { p.rbox(m, w, h, 0.26, 0.012, x, y, 0.71); for (const k of [-0.3, -0.1, 0.1]) p.cyl('brass', V(x + k * w, y - h * 0.2, 0.84), V(x + k * w, y - h * 0.2, 0.86), 0.016, 0.014, 10); for (let j = 0; j < 4; j++) p.box('line', w * 0.4, 0.006, 0.006, x + w * 0.2, y + h * (0.05 + j * 0.09), 0.842); for (const k of [-0.44, 0.44]) p.cyl('steel', V(x + k * w, y + h * 0.5, 0.81), V(x + k * w, y + h * 0.5 + 0.02, 0.81), 0.012, 0.012, 6); }
       p.tube('wire', [[3.9, 1.34, 0.95], [4.3, 1.31, 0.93], [4.9, 1.31, 0.9], [5.5, 1.36, 0.72]], 0.013, 20); p.tube('hose', [[3.9, 1.05, 0.9], [4.6, 1.04, 0.92], [5.3, 1.1, 0.78], [5.6, 1.3, 0.6]], 0.016, 20);
-      p.box('bay', 2.5, 0.01, 0.32, 2.75, 1.3, 0.8);
+      p.box('bay', 2.4, 0.01, 0.3, 2.8, 1.3, 0.78);
       const boxes = [[1.16, 1.15, 0.3, 0.2, 0.16, 'dark'], [1.64, 1.16, 0.36, 0.22, 0.26, 'box'], [2.12, 1.16, 0.34, 0.22, 0.28, 'dark'], [2.6, 1.15, 0.36, 0.2, 0.28, 'box'], [3.1, 1.16, 0.4, 0.22, 0.28, 'box'], [3.64, 1.16, 0.44, 0.22, 0.28, 'dark'], [1.9, 1.42, 0.3, 0.18, 0.26, 'box'], [2.36, 1.43, 0.4, 0.19, 0.26, 'dark'], [2.94, 1.43, 0.5, 0.2, 0.26, 'box'], [3.6, 1.45, 0.46, 0.22, 0.26, 'box']];
+      // how far out things may sit at x, behind the skin of the tapering nose end
+      const reach = (x) => (x < 1.25 ? lerp(0.76, 0.85, clamp((x - 1) / 0.25)) : x < 2 ? lerp(0.85, 0.925, (x - 1.25) / 0.75) : 0.935);
       boxes.forEach(([x, y, w, h, d, m], i) => {
-        p.rbox(m, w, h, d, 0.012, x, y, 0.8);
-        const zf = 0.8 + d / 2;
+        const zc = Math.min(0.8, reach(x - w / 2) - 0.02 - d / 2);
+        p.rbox(m, w, h, d, 0.012, x, y, zc);
+        const zf = zc + d / 2;
         for (const k of [-0.3, 0, 0.3]) p.cyl(i % 2 ? 'steel' : 'brass', V(x + k * w, y - h * 0.22, zf), V(x + k * w, y - h * 0.22, zf + 0.022), 0.016, 0.014, 10);
         for (const k of [-0.42, 0.42]) p.torus('line', 0.022, 0.004, V(x + k * w, y + h * 0.18, zf + 0.008), V(0, 0, 1), 10, 5);
         if (i % 2) for (let j = 0; j < 5; j++) p.box('line', w * 0.5, 0.006, 0.006, x, y + h * (0.1 + j * 0.07), zf + 0.002);
@@ -277,9 +282,9 @@ export function buildAirframe(node) {
       p.n('avionics boxes', 10);
       // looms sag from box to box, clipped to the shelf
       const L = [[1.64, 2.12], [2.12, 2.6], [2.6, 3.1], [3.1, 3.64]];
-      for (const [a, b] of L) p.tube('wire', [[a, 1.11, 0.965], [(a + b) / 2, 1.055, 0.985], [b, 1.11, 0.965]], 0.011, 12);
-      for (const [a, b] of [[1.9, 2.36], [2.36, 2.94], [2.94, 3.6]]) p.tube('wire', [[a, 1.39, 0.955], [(a + b) / 2, 1.335, 0.975], [b, 1.39, 0.955]], 0.01, 12);
-      p.tube('wire', [[1.2, 1.28, 0.93], [2.0, 1.315, 0.97], [3.0, 1.32, 0.97], [3.9, 1.34, 0.95]], 0.013, 30);
+      for (const [a, b] of L) p.tube('wire', [[a, 1.11, reach(a)], [(a + b) / 2, 1.055, reach((a + b) / 2) + 0.005], [b, 1.11, reach(b)]], 0.011, 12);
+      for (const [a, b] of [[1.9, 2.36], [2.36, 2.94], [2.94, 3.6]]) p.tube('wire', [[a, 1.39, reach(a) + 0.01], [(a + b) / 2, 1.335, reach((a + b) / 2) + 0.015], [b, 1.39, reach(b) + 0.01]], 0.01, 12);
+      p.tube('wire', [[1.25, 1.28, 0.83], [2.0, 1.315, 0.93], [3.0, 1.32, 0.95], [3.9, 1.34, 0.94]], 0.013, 30);
       p.n('looms', 8);
       // cooling duct along the bottom
       p.tube('line', [[0.95, 1.08, 0.62], [1.3, 1.07, 0.68], [2.4, 1.06, 0.64], [3.8, 1.06, 0.64]], 0.045, 30, 10);
@@ -370,6 +375,15 @@ export function buildAirframe(node) {
       // the heat shroud on the body side, with its stiffeners
       p.rbox('rib', 1.36, 0.6, 0.02, 0.008, 6.2, 2.36, 0.6); for (const x of [5.62, 5.9, 6.2, 6.5, 6.8]) p.box('line', 0.016, 0.58, 0.02, x, 2.36, 0.618); for (const y of [2.16, 2.36, 2.56]) p.box('line', 1.34, 0.012, 0.016, 6.2, y, 0.616);
       for (const y of [2.12, 2.62]) p.rbox('rib', 1.4, 0.05, 0.2, 0.012, 6.2, y, 0.67);
+      // bleed-air, fuel and fire-detector lines on the shroud, clamped (close-up: engine_bay_open)
+      // they sit on the inside of the liner you see when the engine is drawn out
+      const liner = (x, v, k) => { const q = nacelle(x, v); return V(q.x, lerp(2.39, q.y, k), lerp(1.035, q.z, k)); };
+      for (const [v, m, r] of [[0.03, 'steel', 0.013], [0.07, 'hose', 0.011], [0.95, 'wire', 0.008], [0.925, 'wire', 0.008], [0.89, 'hose', 0.012]]) {
+        p.tube(m, line(10, (k) => liner(5.58 + k * 0.145, v + 0.006 * Math.sin(k * 1.3), 0.9)), r, 44);
+        for (const x of [5.66, 6.02, 6.55, 6.8]) { const a = liner(x, v, 0.9); p.rbox('steel', 0.022, 0.034, 0.034, 0.006, a.x, a.y, a.z); }
+      }
+      for (let k = 0; k < 24; k++) for (const v of [0.1, 0.86, 0.99]) { const a = liner(5.57 + k * 0.06, v, 0.935); const b = liner(5.57 + k * 0.06, v, 0.915); p.cyl('steel', a, b, 0.006, 0.005, 5); }
+      p.n('shroud lines', 4);
       p.lathe('dark', [[5.4, 0.02], [5.36, 0.3]].reverse(), V(0, 2.41, 1.04), V(1, 0, 0), 30); p.lathe('dark', [[5.4, 0.02], [5.36, 0.3]], V(0, 2.41, 1.04), V(1, 0, 0), 30);
       for (const x of [5.75, 6.3, 6.85]) p.torus('rib', 0.318, 0.012, V(x, 2.39, 1.035), V(1, 0, 0), 36, 6);
     });
@@ -404,6 +418,12 @@ export function buildAirframe(node) {
       p.add(ribPlate(pts, 0.02), 'rib');
     }
     for (const v of [0.3, 0.62]) for (let i = 0; i < 12; i++) { const a = fin(1.45 + i * 0.175, v); const b = fin(1.45 + (i + 1) * 0.175, v); p.add(quadBox(V(a.x, a.y, 0), V(b.x, b.y, 0), a.z * 1.7, true), 'rib'); }
+    // wiring loom and hydraulic lines up the fin, clamped at every rib, with rivet rows (the drawing: 114 to 121)
+    const run = (v, d, m, r) => p.tube(m, line(18, (i) => { const q = fin(1.35 + i * 0.1, v + 0.006 * Math.sin(i * 1.7)); return V(q.x, q.y, q.z - d); }), r, 60);
+    run(0.47, 0.05, 'wire', 0.011); run(0.495, 0.052, 'wire', 0.008); run(0.53, 0.05, 'hose', 0.01); run(0.555, 0.05, 'steel', 0.007);
+    for (let i = 0; i < 9; i++) { const y = 1.5 + i * 0.25; if (y > 3.0) continue; const q = fin(y, 0.512); p.rbox('steel', 0.11, 0.014, 0.012, 0.003, q.x, q.y + 0.018, q.z - 0.036); for (let k = 1; k < 9; k++) { const c = fin(y, 0.06 + k * 0.085); p.cyl('steel', V(c.x, c.y + 0.006, c.z - 0.022), V(c.x, c.y + 0.006, c.z - 0.016), 0.005, 0.004, 5); } }
+    for (const [v, m] of [[0.485, 'brass'], [0.54, 'steel']]) { const q = fin(3.06, v); p.rbox(m, 0.07, 0.05, 0.035, 0.006, q.x, q.y, q.z - 0.045); }
+    p.n('fin looms', 4); p.n('fin clamps', 6);
     p.n('fin ribs', 9);
     p.cyl('antenna', V(14.5, 3.62, 0), V(14.56, 4.9, 0), 0.011, 0.004, 6);
     p.rbox('antenna', 0.1, 0.06, 0.09, 0.02, 14.98, 3.48, 0); p.ball('lens', 0.03, 15.02, 3.48, 0);

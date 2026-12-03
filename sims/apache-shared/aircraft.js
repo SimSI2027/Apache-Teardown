@@ -13,7 +13,7 @@ import {buildInterior} from './interior.js';
 // which subsystems open which cut group
 const CUTS = {
   nose: ['nose', 'airframe'], cheek: ['airframe'], canopy: [], mid: ['drive', 'airframe'], boom: ['drive', 'airframe'], engine: ['engines', 'drive', 'airframe'], fin: ['tail', 'drive', 'airframe'],
-  wing: ['airframe'], sill: ['airframe'], mgb: ['drive'], radome: ['head', 'airframe'],
+  wing: ['airframe'], sill: ['airframe'], blades: ['drive'], mgb: ['drive'], radome: ['head', 'airframe'],
 };
 export const WORK = ['input', 'engine2', 'gears', 'mast', 'tailshaft', 'finshaft'];
 // which parts belong to a subsystem's button (name prefixes), for Isolate and Alone
@@ -66,7 +66,7 @@ export function buildAircraft(opts = {}) {
     const base = m.userData.key.split('|')[0];
     m.userData.cls = n.store ? 'store' : n.blade && matClass(m.userData.key) === 'blade' ? 'blade' : matClass(m.userData.key);
     m.userData.solid = m.material;
-    m.userData.drive = /^(gearbox|steel|engine|hot|brass)/.test(base);
+    m.userData.drive = /^(gearbox|steel|engine|hot|brass)/.test(base) && (inSys('drive', n.name) || /^exh/.test(n.name));
     if (m.userData.cls === 'glass') { m.castShadow = false; m.renderOrder = 5; }
     m.geometry.computeBoundingSphere();
     meshes.push(m);
@@ -77,7 +77,7 @@ export function buildAircraft(opts = {}) {
   const A = new THREE.Matrix4();
   const t = V();
   const last = {key: 'false'};
-  const cutVal = (tag, v) => Math.max(v.cut && tag !== 'canopy' ? v.cut : 0, ...CUTS[tag].map((s) => v.open[s] || 0));
+  const cutVal = (tag, v) => Math.max(v.cut && tag !== 'canopy' && tag !== 'blades' ? v.cut : 0, ...CUTS[tag].map((s) => v.open[s] || 0));
 
   const pose = (v) => {
     const S = {...v.m, slew: v.slew || {az: 0, el: 0}};
@@ -128,6 +128,8 @@ export function buildAircraft(opts = {}) {
     if (xr + sk !== last.key) {
       last.key = xr + sk;
       for (const m of meshes) {
+        // only the outside turns to a ghost: stacked frames and boxes would darken it
+        m.visible = !xr || (sk ? inSys(sk, m.parent.name) : m.userData.drive) || m.userData.cls !== 'in' || inSys('head', m.parent.name);
         const keep = sk ? inSys(sk, m.parent.name) : m.userData.drive;
         m.material = xr && !keep ? ghost : m.userData.solid;
         m.renderOrder = xr && !keep ? 8 : m.userData.cls === 'glass' ? 5 : 0;

@@ -20,7 +20,8 @@ for n, z in (('hero', (1600, 900)), ('card', (1200, 630))):
   node sims/build.mjs apache-$n
   rm -f out/$n-4k.mp4
   node sims/capture.mjs apache-$n --size 1600x900 --dpr 2.4 --out out/$n-4k.mp4 2>&1 | tr '\r' '\n' | tail -2
-  TL=../apache-$n/timeline.json OUT=out/$n-score.wav python run_sfx.py sims/apache-shared/score.py
+  # the Fly clip sounds like Fly mode: the aircraft itself, from the same flight
+  if [ "$n" = fly ]; then node sims/tools/flysound.mjs out/fly-score.wav; else TL=../apache-$n/timeline.json OUT=out/$n-score.wav python run_sfx.py sims/apache-shared/score.py; fi
   ffmpeg -v error -y -i out/$n-4k.mp4 -i out/$n-score.wav -map 0:v -map 1:a -vf "scale=1920:1080:flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709" -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -c:a aac -b:a 256k -shortest $Q out/$n-tmp.mp4
   # a second pass drops the encoder's own name from the stream
   ffmpeg -v error -y -i out/$n-tmp.mp4 -map 0 -c copy -bsf:v filter_units=remove_types=6 $Q out/apache-$n.mp4; rm out/$n-tmp.mp4

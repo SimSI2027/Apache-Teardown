@@ -6,7 +6,7 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-fly.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.5/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
@@ -39,8 +39,34 @@ Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach 
 | Assist or Raw | Assist, Raw | Q | |
 | Back to the pad | Back to the pad | R | |
 | Chase or study camera | Chase, Front 3/4 | C | |
+| Pilot camera | Pilot | V | |
+| Sound | Sound | M | |
+| Challenges | Hover box, Precision landing | 1, 2 | |
+
+**Pilot camera** sits in the rear seat. The canopy frame, the horizon, the flight path and the main numbers stay in view; drag, or use the stick's hat, to look around.
+
+**Sound** is off until you switch it on. It follows the flight: rotor beat, engine whine, blade slap, wind, and a knock when the wheels touch down.
 
 **Assist** holds the hover when you let go. **Raw** gives no help at all. There are no crashes: a hard landing or too steep an angle shows a warning and a way back to the pad.
+
+### Helicopter behaviour
+
+| What | When | What to do |
+|---|---|---|
+| **Autorotation** | You stop the engines in the air | With Assist on, hands off: it glides, flares and lands by itself. By hand: collective down, then pull near the ground. Start the engines again at any time |
+| **Vortex ring** | A slow, steep descent with power on | The aircraft sinks and shakes, and a warning shows. Push the cyclic forward, or lower the collective and add a little speed. More collective makes it worse |
+| **Low rotor speed** | The rotor drops below 93% in the air | A tone, a red number and a warning. Lower the collective |
+
+Stopping the engines in a hover between about 15 and 800 ft ends in a hard landing: there is nothing to trade. The size of that zone is the model's, not a published chart.
+
+### Challenges
+
+| Challenge | Goal | Score |
+|---|---|---|
+| **Hover box** | Hold a 3 m box over the pad for 30 s. Leaving it starts the clock again | 100 less the average distance from the middle |
+| **Precision landing** | Fly 98 m and land on the marked spot, nose to the north | 50 for distance, 30 for a soft touchdown, 20 for heading |
+
+Best scores stay in your browser, one for Assist and one for Raw.
 
 ### Joystick, throttle and pedals
 
@@ -80,7 +106,7 @@ The flight model is tested against NASA flight-test reports:
 | Power in a hover | 1,963 hp | 1,970 hp |
 | Collective at 60 knots | 45.7% | about 45% |
 | Turn rate after 2 s with no pedal | 22° per second | 24° per second |
-| Nose angle at 60 knots | 0.4° down | 1.9° up, the weakest match |
+| Nose angle at 60 knots | 1.9° up | 1.9° up |
 
 ## Subsystems
 
@@ -99,7 +125,7 @@ Numbers marked **approx.** on the page are calculated or have no open source: en
 | Proportions against the 3-view, worst | 2.7% | 3% |
 | Side outline against the drawing (overlap) | 0.91 | 0.90 |
 | Front outline against an AH-64D photo (overlap) | 0.91 | 0.90 |
-| Mechanism visible when open, share of the whole frame around the aircraft | 0.196 | 0.21, not met |
+| Mechanism visible when open, share of the whole frame around the aircraft | 0.192 | 0.21, not met |
 
 ### How fast it runs
 
@@ -108,8 +134,8 @@ The page picks one of five quality steps by itself.
 | Graphics | Automatic step | Tour, 1600x900 | Fly, 1600x900 | Fly, phone size |
 |---|---|---|---|---|
 | RTX 4090 | 0, full quality | 60 (test browser's limit) | 60 (test browser's limit) | not measured |
-| AMD integrated graphics | 1 | 66 | 130 | 144 (screen limit) |
-| No graphics chip (software rendering) | 4, lowest | 32 | 40 | not measured |
+| AMD integrated graphics | 1 | 66 | 76 low over dust, 94 at height | 144 (screen limit) |
+| No graphics chip (software rendering) | 4, lowest | 32 | 34 | not measured |
 
 Frames per second at each quality step on the integrated graphics, while the tour runs:
 
@@ -129,6 +155,8 @@ node sims/site.mjs                # index.html
 node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
 node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals
+node sims/tests/challenge.mjs     # the pilot camera and both challenges, flown by a script
+node sims/tests/sound.mjs         # the sound follows the flight and never clips
 sh sims/media.sh                  # the stills and videos
 ```
 

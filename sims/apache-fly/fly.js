@@ -1,34 +1,12 @@
 // The 10 s Fly clip: the flight model flown by a script, once at load, into a table. render(t) only reads the table.
 // Beats are film seconds from timeline.json. Film time runs faster than flight time (the factor is printed on screen).
-import {hands, parked, place, readout, run} from '../apache-shared/flight.js';
+import {place, washOf} from '../apache-shared/flight.js';
 import {createStage} from '../apache-shared/stage.js';
 import {CSS} from '../apache-shared/film.js';
+import {SCALE, clamp, fly, lerp, rate, ss} from './table.js';
 
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const ss = (a, b, t) => { const u = clamp((t - a) / (b - a)); return u * u * u * (u * (u * 6 - 15) + 10); };
-const lerp = (a, b, k) => a + (b - a) * k;
-const TAU = Math.PI * 2; const n0 = (x) => Math.round(x).toLocaleString('en-US');
-const START = 4.6; // seconds after the engines are switched on: the rotor already turns in frame 0
-const SCALE = 10; // the rotor is drawn at 1/10 speed
-// film seconds to flight seconds per second: quick through the start-up, calmer once it flies
-const rate = (t) => lerp(3.2, 1.6, ss(2.4, 3.4, t));
+const n0 = (x) => Math.round(x).toLocaleString('en-US');
 const STEPS = [['start', 'Start engines'], ['lift', 'Lift off'], ['hover', 'Hover'], ['turn', 'Pedal turn']];
-
-/** The scripted flight, sampled every 1/240 s of film. */
-export function fly(TL) {
-  const at = (k) => TL.script.find((e) => e.act === k).t;
-  let s = parked(); const c = hands({power: 1}); for (let i = 0; i < START * 240; i++) s = run(s, c, 1 / 240);
-  const T = []; let rotor = 1.43; let tail = 0.5; let time = 0; const dt = 1 / 240;
-  for (let i = 0; i <= (TL.duration + 0.1) * 240; i++) {
-    const t = i * dt; const m = readout(s);
-    c.climb = t >= at('lift') && t < at('hover') - 0.15 ? 1 : 0;
-    c.lat = t >= at('hover') && t < at('hover') + 1.15 ? 0.28 : 0; // a short slide to the right, then it catches itself
-    c.ped = t >= at('turn') ? ss(at('turn'), at('turn') + 0.4, t) : 0;
-    T.push({s, m, rotor, tail, time, c: {...c}});
-    rotor += ((m.rotor / 60) * TAU * dt) / SCALE; tail += ((m.tail / 60) * TAU * dt) / SCALE; time += rate(t) * dt; s = run(s, c, rate(t) * dt);
-  }
-  return {at: (t) => T[clamp(Math.round(t * 240), 0, T.length - 1)], beat: at};
-}
 
 export function flySim(TL) {
   return async ({canvas}) => {
@@ -52,7 +30,7 @@ export function flySim(TL) {
       const k1 = ss(0.4, 3.6, t); const k2 = ss(L.beat('hover') - 0.2, L.beat('hover') + 1.6, t); const k3 = ss(L.beat('turn'), L.beat('turn') + 2.2, t);
       const az = lerp(lerp(lerp(33, 47, k1), 62, k2), 40, k3) + 1.2 * t; const el = lerp(lerp(lerp(2.5, 1.2, k1), 7, k2), 10, k3); const d = lerp(lerp(lerp(13.4, 18.5, k1), 21.5, k2), 25, k3);
       const mid = [lerp(lerp(4.6, 6.6, k1), 7.2, k3), 2.0, 0.1]; // in aircraft metres: the aim point turns with it
-      st.frame({m: {...m, disc: {a: r.rotor, f: s.tf, r: s.tr}}, ph: {rotor: r.rotor, tail: r.tail, tailShaft: 0, input: 0, engine: 0, core: 0}, open: {}, explode: 0, cut: 0, xray: 0, thermal: 0, work: {}, slew: {az: 10 * Math.sin(t * 1.1), el: 4 * Math.sin(t * 0.8)}, flight: f, fly: 1},
+      st.frame({m: {...m, disc: {a: r.rotor, f: s.tf, r: s.tr}}, ph: {rotor: r.rotor, tail: r.tail, tailShaft: 0, input: 0, engine: 0, core: 0}, open: {}, explode: 0, cut: 0, xray: 0, thermal: 0, work: {}, slew: {az: 10 * Math.sin(t * 1.1), el: 4 * Math.sin(t * 0.8)}, flight: f, fly: 1, wash: washOf(s, 1)},
         {t: mid, az, el, d, fov: 37, sx: 0.03, sy: -0.03});
       q('.num').textContent = n0(m.rotor); q('.unit span').textContent = `drawn at 1/${SCALE}, flight at ${rate(t).toFixed(1)}x speed`;
       put('Rotor', `${n0(m.nr)}%`); put('Torque', `${n0(m.torque)}% approx.`); put('Collective', `${n0(m.coll)}%`); put('Height', `${n0(m.agl / 0.3048)} ft`); put('Drift', `${Math.hypot(...m.drift).toFixed(1)} m/s`); put('Heading', `${String(n0(m.heading) % 360).padStart(3, '0')}°`);

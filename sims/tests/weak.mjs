@@ -1,8 +1,8 @@
 // node sims/tests/weak.mjs [soft|low] [url] [secs] : fps at every quality step, and where the automatic step-down lands. soft = software rendering, low = the integrated GPU, in Edge. Measured while the tour runs.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {CHROMIUM, DIST, playwright} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
+import {CHROMIUM, DIST, playwright} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
 const mode = process.argv[2] || 'soft';
-const url = (process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : pathToFileURL(path.join(DIST, 'apache-demo.html')).href);
+const url = (process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : (await localPage()));
 const secs = Number(process.argv[4] || 6);
 const steps = (process.env.STEPS || '').split(',').filter(Boolean).map(Number);
 const b = mode === 'soft' ? await playwright().chromium.launch({executablePath: CHROMIUM, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--hide-scrollbars']}) : await launch('test');

@@ -13,7 +13,9 @@
 // the same but leaves the model out of the page: the import becomes the string "url:light.glb", the file is copied
 // next to the page and listed in <name>.assets.json (the site build copies those too). The page stays small enough
 // for link crawlers (X reads the share card from it). {"files": [...]} copies more files from node_modules next to the
-// page the same way (decoders a loader fetches at runtime).
+// page the same way (decoders a loader fetches at runtime). {"split": true} keeps the HTML small: the script, its lazy
+// chunks and the fonts go to <dist>/app/ (hashed names); the HTML holds the CSS and a loading screen that paints before the
+// script arrives. Such a page needs http(s) (or a browser started with --allow-file-access-from-files): modules do not load from file://.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -94,9 +96,13 @@ for (const arg of names) {
         },
       ]
     : [];
+  const split = !!bcfg.split;
+  const APP = path.join(DIST, 'app');
+  if (split) { fs.rmSync(APP, {recursive: true, force: true}); fs.mkdirSync(APP, {recursive: true}); }
   const res = await esbuild.build({
     plugins: [kitPlugin, ...plugins],
     entryPoints: [path.join(dir, 'main.js')],
+    ...(split ? {outdir: APP, splitting: true, entryNames: 'main-[hash]', chunkNames: '[name]-[hash]'} : {}),
     bundle: true,
     nodePaths: [DEPS],
     format: 'esm',
@@ -107,7 +113,24 @@ for (const arg of names) {
     loader: {'.glb': 'base64', '.woff2': 'base64'},
     logLevel: 'warning',
   });
-  const js = res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+  let js = '';
+  let entry = '';
+  let fonts = FONTS;
+  if (split) {
+    // the script, its lazy chunks and the fonts become files in dist/app/, named by content hash
+    for (const f of res.outputFiles) {
+      fs.writeFileSync(f.path, f.contents);
+      if (/^main-/.test(path.basename(f.path))) entry = path.basename(f.path); // the entry; chunks (sound, shared) are named for what they hold
+    }
+    if (!entry) throw new Error('split build: no entry file');
+    const own = (weight) => {
+      const f = `jetbrains-mono-${weight}.woff2`;
+      fs.copyFileSync(path.join(DEPS, `@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff2`), path.join(APP, f));
+      return `@font-face{font-family:'JetBrains Mono';font-weight:${weight};font-style:normal;font-display:swap;src:url(app/${f}) format('woff2');}`;
+    };
+    fs.copyFileSync(path.join(DEPS, '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'), path.join(APP, 'inter-var.woff2'));
+    fonts = [400, 600, 700].map(own).join('\n') + `\n@font-face{font-family:'Inter';font-weight:100 900;font-style:normal;font-display:swap;src:url(app/inter-var.woff2) format('woff2');}`;
+  } else js = res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
   const css = fs.existsSync(path.join(dir, 'style.css')) ? fs.readFileSync(path.join(dir, 'style.css'), 'utf8') : '';
   const html = `<!doctype html>
 <html lang="en">
@@ -115,17 +138,18 @@ for (const arg of names) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${name}</title>
-<style>
-${FONTS}
+${split ? '<link rel="icon" href="data:,">\n' : ''}<style>
+${fonts}
 ${KIT_CSS}
 ${css}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script type="module">
+${split ? `<div id="load" role="status"><b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span>Loading</span></div>
+<script type="module" src="app/${entry}"></script>` : `<script type="module">
 ${js}
-</script>
+</script>`}
 </body>
 </html>
 `;

@@ -1,11 +1,11 @@
 // node sims/tests/flyshot.mjs <dir> [w h] : stills of Fly mode, flown through the page's own controls by keyboard.
 import {pathToFileURL} from 'node:url'; import path from 'node:path'; import fs from 'node:fs';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
 const [dir, w = 1600, h = 900] = process.argv.slice(2); fs.mkdirSync(dir, {recursive: true});
 const b = await launch('capture'); const phone = +w < 700;
 const c = await b.newContext({viewport: {width: +w, height: +h}, hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1}); const p = await c.newPage();
 p.on('console', (m) => m.type() === 'error' && console.log('ERR', m.text())); p.on('pageerror', (e) => console.log('PAGEERR', e.stack));
-await p.goto((process.env.URL_ || pathToFileURL(path.join(DIST, 'apache-demo.html')).href) + '?idle=99'); await p.waitForFunction(() => window.SIM_SHOWN, null, {timeout: 90000});
+await p.goto((process.env.URL_ || (await localPage())) + '?idle=99'); await p.waitForFunction(() => window.SIM_SHOWN, null, {timeout: 90000});
 let i = 0; const shot = async (n) => { await p.screenshot({path: `${dir}/${i++}_${n}.png`}); console.log(n, await p.evaluate(() => LIVE.pilot.s && JSON.stringify({agl: +LIVE.pilot.s.agl.toFixed(1), n: +LIVE.pilot.s.n.toFixed(1), nr: +(LIVE.pilot.s.om / 0.3026).toFixed(0), fps: +LIVE.fps.toFixed(0), tier: LIVE.tier}))); };
 await p.waitForTimeout(5600); await p.locator('#fly').click(); await p.waitForTimeout(1200); await shot('settling');
 await p.waitForFunction(() => LIVE.flying === 2); await p.waitForTimeout(2500); await shot('pad');

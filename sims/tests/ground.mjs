@@ -1,6 +1,6 @@
 // node sims/tests/ground.mjs [url] : the ground cues of Fly mode on the integrated GPU. Wash against thrust and height, dust dropped on weak steps, the shadow, the frame rate.
-import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs'; import {F, flyingState, washOf} from '../apache-shared/flight.js'; import {K} from '../apache-shared/model.js';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href; const b = await launch('test'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); }; void F;
+import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs'; import {F, flyingState, washOf} from '../apache-shared/flight.js'; import {K} from '../apache-shared/model.js';
+const url = process.argv[2] || (await localPage()); const b = await launch('test'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); }; void F;
 const k = (agl, t = 1, o = {}) => washOf(flyingState({agl, thrust: K.weight * t, ...o})).k; ok('wash: full at 2 m, less at 10 m, none above 1.2 rotor diameters', k(2) > 0.95 && k(10) < 0.7 && k(10) > 0.1 && k(18) === 0, [2, 6, 10, 14, 18].map((h) => `${h} m ${k(h).toFixed(2)}`).join(', ')); ok('wash: grows with thrust, none with the rotor unloaded, gone at 40 kt', k(2, 1.2) > k(2, 1) && k(2, 0.6) < k(2, 1) && k(2, 0.1) === 0 && k(2, 1, {vn: 20.6}) === 0);
 for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) for (const tier of ['auto', 0, 2, 3, 4]) {
   if (touch && tier !== 'auto') continue;

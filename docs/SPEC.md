@@ -183,8 +183,8 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Vortex ring: needs power | fades in from 10 to 25% of engine power | [FAA-HFH]: 20 to 100%; the fade is approx. |
 | Vortex ring: 1.2 s to build, 0.8 s to leave, the shaking, and 85% of extra pitch lost in it | | approx. [FAA-HFH] says more collective makes it worse |
 | Low rotor speed warning | 93% | **approx.**, no open source found |
-| Engines-off glide in Assist | 70 kt | **approx.**, no open source found |
-| Flare | starts at 113 ft | **approx.**, no open source found |
+| Engines-off glide in Assist | 70 kt | **approx.**, no open source found for the Apache; [FAA-HFH] gives the procedure (glide, flare, level, cushion), not the numbers |
+| Flare | starts at 113 ft | **approx.**, no open source found; [FAA-HFH] says the height depends on the helicopter |
 | The rest of Assist's engine-off landing | 22 numbers fitted by a search over 7 starting points | approx. |
 
 Checks against published numbers:
@@ -224,5 +224,3 @@ Assist is our own simple stability system, not the aircraft's. Raw switches it o
 | ARL | https://archive.org/details/DTIC_ADA502520 (ARL-TR-4865) |
 | JOHNSON-VRS | https://rotorcraft.arc.nasa.gov/Publications/files/Johnson%20TP-2005-213477.pdf (NASA/TP-2005-213477) |
 | FAA-HFH | https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch11.pdf (Helicopter Flying Handbook, chapter 11) |
-
-

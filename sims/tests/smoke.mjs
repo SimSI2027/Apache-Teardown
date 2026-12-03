@@ -1,7 +1,7 @@
 // node sims/tests/smoke.mjs [url] : every control must change the scene, at 1600x900 and 390x844. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+const url = process.argv[2] || (await localPage());
 const b = await launch('test');
 let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };

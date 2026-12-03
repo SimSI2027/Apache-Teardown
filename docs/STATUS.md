@@ -1,11 +1,16 @@
 # Status
 
+## Run of 2026-12-03, release v1.5.1 (housekeeping)
+1. No Army manual is cited any more: the autorotation numbers (70 kt, flare from 113 ft) and the 93% low-rotor limit have no open source, so they stay as numbers marked approx. in `docs/SPEC.md`, the README and `flight.js`; CLAUDE.md says "Never cite Army manuals; open sources only".
+2. The page's HTML fell from 989 KB to 27 KB: script, sound engine and fonts are files in `app/`, loaded after the first paint (the sound and the textured ground were only 3 and 11 KB; three.js and the fonts were the weight), the preview card tags are unchanged, and `file://` no longer works, so the tests start a local server.
+3. Smoke, fly, HOTAS, callouts, sound, ground, challenge and flight tests pass locally and live on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`; no media was re-rendered.
+
 ## Run of 2026-12-03, release v1.5
 1. Fly mode now has sound, ground cues, autorotation, vortex ring state, a rear-seat pilot camera (V) and two scored challenges (1, 2); no control default had to change.
 2. All tests pass locally and live at 1600x900 and 390x844 (smoke, flight, HOTAS, callouts, sound, ground, challenges) on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`; the flight script runs without a page.
 3. Fly mode holds 69 fps or more at 1600x900 and 130 or more at phone size on that chip; software rendering dropped from 40 to 34 fps with the new ground.
 4. Fly clip re-rendered on `ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)` with the aircraft's own sound, -14.1 LUFS, all media checks passed; film and short are unchanged (v1.3).
-5. Worth knowing: stopping the engines in a hover between about 15 and 800 ft always lands hard, and the 93% low-rotor warning comes from a search summary, so it is marked approx.
+5. Worth knowing: stopping the engines in a hover between about 15 and 800 ft always lands hard, and the 93% low-rotor warning has no open source, so it is marked approx.
 
 ### By phase
 - **Phase 1, controls check with ED: done.** Pedal direction, both toe brakes (1 released, -1 pressed) and LTB (throttle button 14) all match the defaults, so nothing changed. Details: `docs/HOTAS.md` section 2b.

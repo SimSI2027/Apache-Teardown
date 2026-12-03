@@ -55,7 +55,7 @@ Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach 
 |---|---|---|
 | **Autorotation** | You stop the engines in the air | With Assist on, hands off: it glides, flares and lands by itself. By hand: collective down, then pull near the ground. Start the engines again at any time |
 | **Vortex ring** | A slow, steep descent with power on | The aircraft sinks and shakes, and a warning shows. Push the cyclic forward, or lower the collective and add a little speed. More collective makes it worse |
-| **Low rotor speed** | The rotor drops below 93% in the air | A tone, a red number and a warning. Lower the collective |
+| **Low rotor speed** | The rotor drops below about 93% in the air (approx.) | A tone, a red number and a warning. Lower the collective |
 
 Stopping the engines in a hover between about 15 and 800 ft ends in a hard landing: there is nothing to trade. The size of that zone is the model's, not a published chart.
 
@@ -144,14 +144,16 @@ Frames per second at each quality step on the integrated graphics, while the tou
 | 1600x900 | 31 | 71 | 88 | 144 | 144 |
 | 390x844 | 46 | 144 | 144 | 144 | 144 |
 
+The page is a 27 KB HTML file with the preview-card tags and a loading screen; the script, the sound engine and the fonts are files in `app/`, fetched after the first paint. It needs a web server (modules do not load from `file://`); the tests start one.
+
 Tests run on the integrated graphics and renders on the RTX 4090. `gpu.mjs` picks the browser for each, reads back which chip really ran, and stops if it is the wrong one. On a computer with one graphics chip, set `GPU=any`.
 
 ## Build it
 
 ```
 npm install
-node sims/build.mjs apache-demo   # out/dist/apache-demo.html
-node sims/site.mjs                # index.html
+node sims/build.mjs apache-demo   # out/dist/apache-demo.html (27 KB) and out/dist/app/ (script, sound, fonts)
+node sims/site.mjs                # index.html and app/ for GitHub Pages
 node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
 node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals

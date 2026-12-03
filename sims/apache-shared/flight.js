@@ -34,8 +34,8 @@ export const F = {
   cgH: 1.6, strut: 0.13, hubH: 3.73, // m: approx.; front photo; SPEC section 1
   wheels: [[1.09, 1.015], [1.09, -1.015], [-9.5, 0]], // m ahead and to the right of the centre of gravity: wheelbase and track [VP-A]
   Jr: 5630, ringUp: 1.2, ringDown: 0.8, shudder: 3.4, swallow: 0.85, // kg m^2 without the turbines; s to build up and to leave the vortex ring; rad/s^2 of shaking, approx.
-  lowNr: 0.93, // share of rotor speed where the warning comes on
-  // Assist's engine-off landing, fitted by a search over 7 starting points. All approx. Glide 70 kt, flare from 113 ft.
+  lowNr: 0.93, // share of rotor speed where the warning comes on, approx. (no open source)
+  // Assist's engine-off landing, fitted by a search over 7 starting points. All approx., no open source for the Apache's own figures: glide 70 kt, flare from 113 ft. [FAA-HFH] only gives the procedure
   // A, B level out between these heights; C last pull starts; U slow enough for it (m/s); P flare attitude; L touchdown attitude; FH, FW flare height and length;
   // V sink that raises it; H, F hold-off; DEC, O, Z braking curve; FF, GP, GI its lever law; KP, KI, KD, NG, NF rotor speed law and its targets
   glide: 36, auto: {A: 6.4, B: 5.9, C: 12.4, U: 12.9, P: 22, DEC: 5.7, H: 8, F: 5, FF: 18.5, GP: 9, GI: 148, L: 5.5, O: 1.7, V: 38, Z: 1.27, FH: 34.5, FW: 5, NF: 0.86, KP: 171, KI: 34.5, KD: 50, NG: 1.04},
@@ -118,7 +118,7 @@ function assist(s, c, dt, air) {
   if (!fly) { a.uc = a.vc = a.iu = a.iv = 0; }
   const eu = uT - u; const ev = vT - v;
   if (fly) { if (Math.abs(eu) < 1.5) a.iu = clamp(a.iu + 0.22 * eu * dt, -1.8, 1.8); if (Math.abs(ev) < 1.5) a.iv = clamp(a.iv + 0.22 * ev * dt * (1 - fast), -1.2, 1.2); a.iv *= 1 - fast * 1.5 * dt; }
-  // engines off in the air: hands off, Assist glides at 70 kt and flares from 38 m. It holds off low down while the speed still drives the rotor, then levels.
+  // engines off in the air: hands off, Assist glides at 70 kt and flares from 38 m (approx.). It holds off low down while the speed still drives the rotor, then levels.
   const dead = !c.power && fly; const low = s.h - F.cgH - F.strut; // height of a level aircraft: the tail hangs lower in the flare
   a.fh = dead ? Math.max(a.fh || 0, W.FH * Math.max(1, -s.vh / W.V)) : 0; const flare = dead ? smooth(a.fh, a.fh - W.FW, low) : 0; // a fast sink needs an earlier flare
   const level = dead ? Math.max(smooth(W.A, W.B, low), flare * smooth(W.U + 3, W.U - 1, u)) : 0;

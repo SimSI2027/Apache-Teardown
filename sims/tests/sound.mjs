@@ -1,9 +1,9 @@
 // node sims/tests/sound.mjs [url] : the sound follows the model. First every level measured off an offline render of the same graph the page uses,
 // then the page itself: silent until the button, then following a start-up, a lift-off and a shut-down. Exit code 1 on any failure.
 import {createRequire} from 'node:module'; import {pathToFileURL} from 'node:url'; import path from 'node:path'; import fs from 'node:fs';
-import {DEPS, DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
+import {DEPS, DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
 import {F, hands, parked, readout, run} from '../apache-shared/flight.js'; import {levels} from '../apache-shared/sound.js';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
+const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
 const js = (await createRequire(path.join(DEPS, 'x.js'))('esbuild').build({entryPoints: ['sims/apache-shared/sound.js'], bundle: true, write: false, format: 'iife', globalName: 'SND'})).outputFiles[0].text;
 const base = {...readout(parked({om: F.om0, ng: 0.8, ground: 0})), nr: 100, coll: 62, lift: 1, climb: 0, speed: 0, bank: 0, torque: 70, onGround: false, hits: 0, hit: 0};

@@ -7,7 +7,6 @@ import {createStage} from '../apache-shared/stage.js';
 import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHAL, CHASE, CTL, FLY_SCALE, HUD, KEYS, PILOT, makeFly} from './fly.js';
 import {PANEL, makeSetup} from './setup.js';
-import {makeSound} from '../apache-shared/sound.js';
 
 const Q = new URLSearchParams(location.search);
 const IDLE = Number(Q.get('idle') || 25);
@@ -55,9 +54,8 @@ app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><svg id="ih" sty
 const veil = document.createElement('div'); veil.id = 'veil'; document.body.append(veil);
 const canvas = $('#gl');
 // the loading screen: a real bar, filled by what is done (build the aircraft, then every shader program as it links)
-const load = document.createElement('div'); load.id = 'load'; load.setAttribute('role', 'status');
-load.innerHTML = '<b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span></span>';
-document.body.append(load);
+const load = document.getElementById('load') || document.createElement('div'); load.id = 'load'; load.setAttribute('role', 'status'); // the page's own HTML already holds it, so it shows before this file arrives
+if (!load.isConnected) { load.innerHTML = '<b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span></span>'; document.body.append(load); }
 const step = (k, t) => { load.querySelector('i').style.transform = `scaleX(${k})`; if (t) load.querySelector('span').textContent = t; };
 const paint = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); });
 step(0.08, 'Building the aircraft'); await paint();
@@ -123,8 +121,11 @@ const sync = () => {
 };
 // sound: nothing exists until the visitor asks for it, and a hidden page is silent
 let snd = null; let sndOn = false; let sndAt = 0;
-const sound = () => {
-  sndOn = !sndOn; press($('#f-sound'), sndOn); if (!snd && sndOn) { try { snd = makeSound(new AudioContext()); } catch { sndOn = false; press($('#f-sound'), false); return; } }
+// the sound engine is its own file next to the page, fetched after the first picture (or at the first press)
+let sndMod = null; const sndLoad = () => (sndMod ||= import('../apache-shared/sound.js'));
+const sound = async () => {
+  sndOn = !sndOn; press($('#f-sound'), sndOn);
+  if (!snd && sndOn) { let ctx; try { ctx = new AudioContext(); const {makeSound} = await sndLoad(); snd ||= makeSound(ctx); } catch { sndOn = false; press($('#f-sound'), false); return; } }
   if (sndOn) snd.ctx.resume();
 };
 addEventListener('visibilitychange', () => { if (snd) { if (document.hidden) snd.ctx.suspend(); else if (sndOn) snd.ctx.resume(); } });
@@ -415,7 +416,7 @@ const frame = (now) => {
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;
   const rk = (T - (AP.ring ?? -9)) / 0.5; ring.style.opacity = rk < 1 ? 1 - rk : 0; ring.style.scale = String(0.4 + Math.min(1, rk) * 0.8);
-  if (!window.SIM_SHOWN) { step(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700); window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); }
+  if (!window.SIM_SHOWN) { step(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700); window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); setTimeout(sndLoad, 1500); }
   requestAnimationFrame(frame);
 };
 document.body.dataset.tab = 'parts';

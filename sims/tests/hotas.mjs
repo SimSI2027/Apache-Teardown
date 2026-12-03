@@ -1,8 +1,8 @@
 // node sims/tests/hotas.mjs [url] : ED's exact stick, throttle and pedals (rig.mjs), flown through the page on the integrated GPU.
 // Flight, devices coming and going, buttons, the setup panel, keyboard only, phone size. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs'; import {DEV, install} from './rig.mjs';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs'; import {DEV, install} from './rig.mjs';
+const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const KT = 0.514444;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
 async function open({w = 1600, h = 900, touch = false, plugged, before, q = 'idle=240'} = {}) {

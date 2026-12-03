@@ -1,4 +1,4 @@
-// node sims/site.mjs : out/dist/apache-demo.html -> index.html for GitHub Pages, with the share card's meta tags.
+// node sims/site.mjs : out/dist/apache-demo.html -> index.html for GitHub Pages, with the share card's meta tags, and out/dist/app/ -> app/ (script, sound chunk, fonts).
 import fs from 'node:fs';
 const URL = 'https://simsi2027.github.io/Apache-Teardown/';
 const T = 'Apache teardown: an AH-64D Longbow that takes itself apart';
@@ -10,6 +10,7 @@ const meta = `<title>${T}</title>
 <meta property="og:type" content="website"><meta property="og:url" content="${URL}"><meta property="og:title" content="${T}"><meta property="og:description" content="${D}">
 <meta property="og:image" content="${URL}media/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AH-64D Apache with its port side opened up">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${T}"><meta name="twitter:description" content="${D}"><meta name="twitter:image" content="${URL}media/card.jpg">`;
-const h = fs.readFileSync('out/dist/apache-demo.html', 'utf8').replace('<title>apache-demo</title>', () => meta);
+const h = fs.readFileSync('out/dist/apache-demo.html', 'utf8').replace('<link rel="icon" href="data:,">\n', '').replace('<title>apache-demo</title>', () => meta);
+fs.rmSync('app', {recursive: true, force: true}); fs.cpSync('out/dist/app', 'app', {recursive: true});
 fs.writeFileSync('index.html', h);
 console.log('index.html', (h.length / 1024).toFixed(0), 'KB');

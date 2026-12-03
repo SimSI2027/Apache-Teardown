@@ -1,8 +1,8 @@
 // node sims/tests/fly.mjs [url] : the flight script flown through the page's own controls, at 1600x900 (mouse, keys, gamepad) and 390x844 (touch),
 // on the integrated GPU. Checks the state, the panels and the frame rate. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0; const KT = 0.514444;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
 for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {

@@ -1,7 +1,7 @@
 // node sims/tests/callouts.mjs [url] : at both sizes, every part's labels must not overlap each other, cover another label's target, sit on a panel or leave the screen.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
+const url = process.argv[2] || (await localPage());
 const b = await launch('test'); let bad = 0;
 for (const [w, h, touch] of [[1600, 900, false], [1280, 720, false], [390, 844, true]]) {
   const c = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1}); const p = await c.newPage();

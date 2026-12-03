@@ -1,7 +1,7 @@
 // node sims/tests/challenge.mjs [url] : the two challenges and the pilot camera. A scripted pilot flies them in the model alone, then in the page
 // through a gamepad, at 1600x900 and 390x844 on the integrated GPU. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
+import {DIST} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
 import {GOAL, begin, track} from '../apache-shared/challenge.js';
 import {F, flyingState, hands, run} from '../apache-shared/flight.js';
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
@@ -20,7 +20,7 @@ console.log('--- the model alone');
 { const {c} = fly('land'); ok('precision landing: the scripted pilot lands on the spot', c.done && c.score > 80, `${c.score}: ${c.text}, ${c.t.toFixed(0)} s`); const r = fly('land', {}, {psi: 1.2}); ok('precision landing: the wrong heading costs points', r.c.done && r.c.score < c.score - 10, `${r.c.score}: ${r.c.text}`); }
 { const at = {...flyingState({agl: 0}), ground: 1, light: 1, hits: 1, vn: 0, ve: 0}; const end = (o) => { let c = begin('land'); for (let i = 0; i < 5; i++) c = track(c, {...at, n: GOAL.land.n, e: GOAL.land.e, hit: 0.4, ...o}, 0.5); return c.score; }; ok('precision landing: a perfect one is 100, a hard one or a miss less', end({}) === 100 && end({hit: 3}) === 70 && end({n: 0}) === 50, `${end({})}, ${end({hit: 3})}, ${end({n: 0})}`); }
 
-const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href; const b = await launch('test');
+const url = process.argv[2] || (await localPage()); const b = await launch('test');
 for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   console.log(`--- the page, ${w}x${h}`); const ctx = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1}); const p = await ctx.newPage();
   const errs = []; p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message));

@@ -1,6 +1,6 @@
 # Status
 
-## Merged run (2026-12-02), in progress
+## Merged run (2026-12-02), finished
 
 - **Phase A: done.** Model in `sims/apache-shared/model.js`, 11 hand checks pass (`node sims/tests/model.test.mjs`). Aircraft built from code in `sims/apache-shared/`.
 - **Phase B: done, round 3 kept, 1 check FAILED.** No 4th round was run.
@@ -24,13 +24,18 @@ Checklist, round 3: 1 partial, 2 **no** (front IoU), 3 partial, 4 yes, 5 yes, 6 
 
 - **Phase C: done.** `sims/apache-demo` (main, script, style). Smoke test `node sims/tests/smoke.mjs [url]` passes at 1600x900 and 390x844: no console errors, every control changes the scene, the tour hands over and takes back.
   - fps on an RTX 4090, quality steps 0 / 1 / 2: 60 / 60 / 60 with vsync; uncapped 388 / 658 / 677 (desktop), 403 / 668 / 674 (phone size). Not tested on a weak GPU.
-  - Final build re-measured: proportions 1.3%, side 0.912, front 0.865 (fail), mechanism 0.182 and 0.672.
+  - Final build re-measured: proportions 1.3%, side 0.912, front 0.865 (fail), mechanism 0.181 and 0.668.
   - Tour stills: `node sims/tests/tour.mjs out.jpg 1600 900 10,15,20`.
 
 - **Phase D: done.** https://simsi2027.github.io/apache-teardown/ (repo SimSI2027/apache-teardown, Pages from main, root). The smoke test passes on the live URL at both sizes. To update the page: `node sims/build.mjs apache-demo && node sims/site.mjs`, commit, push.
 
-## Next: Phase E, film and short
-`sims/apache-shared/film.js` is the one script; beats in `sims/apache-film/timeline.json` and `sims/apache-short/timeline.json`. Capture, score, mux, GitHub Release, README links.
+- **Phase E: done.** A 21 s film and a 10 s short, 1920x1080 at 60 fps, -14.0 LUFS, true peak -2.2 and -3.5 dB. Both are in the GitHub Release `v1.0`, not in the tree.
+  - One script: `sims/apache-shared/film.js`. Beats: `sims/apache-film/timeline.json`, `sims/apache-short/timeline.json`. Score: `sims/apache-shared/score.py`.
+  - Frames against the hero still (contrast / sharpness, hero 34.7 / 10.0): 1.5 s 38.5 / 8.7, 4.5 s 36.4 / 8.8, 12.4 s 33.3 / 7.2. None is smaller. All three score softer than the hero; the texture filter was raised to 16x, which took 12.4 s from 6.2 to 7.2.
+  - Encoding: scale with `accurate_rnd+full_chroma_int`. Without it the film plays about 3 levels too dark.
+
+## Next
+Nothing is left from the merged run. Open: the front silhouette check (0.865 against 0.90), and the page has not been tested on a weak GPU.
 
 Tools: `node sims/build.mjs apache-lab`, `sims/tests/shot.mjs` (any still), `sims/tests/checks.mjs` (measured checks), `sh sims/tests/round.sh <n>` (one round).
 ED's earlier decisions are in `CLAUDE.md` (Corrections).

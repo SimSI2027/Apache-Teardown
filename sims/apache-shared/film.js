@@ -16,19 +16,19 @@ const OPEN = [0.3, 1.35]; const CLOSE = [1.95, 2.4];
 const ACTS = ['nose', 'head', 'engines', 'drive', 'tail'];
 // [az, el, distance, target x, y, z, fov], u = seconds since the click
 const CAM = {
-  intro: (u) => { const k = ss(0, 2.8, u); return [lerp(-14, 36, k), lerp(5, 3, k), lerp(12.6, 13.2, k), 4.9, 2.35, 0.1, 36]; },
+  intro: (u) => { const k = ss(0, 2.8, u); return [lerp(-14, 36, k), lerp(5, 3, k), lerp(10.9, 10.9, k), 4.9, 2.35, 0.1, 37]; },
   nose: (u) => [27 - 5 * u, -2, lerp(5.2, 4.3, ss(0, 1.6, u)), 0.9, 1.62, 0.05, 34],
   head: (u) => [46 + 6 * u, 25, lerp(7.4, 6.4, ss(0, 1.6, u)), 4.96, 3.9, 0, 34],
   engines: (u) => [80 + 5 * u, 10, lerp(7.0, 6.0, ss(0, 1.6, u)), 6.15, 2.3, 1.0, 34],
   drive: (u) => [124 + 6 * u, 36, lerp(9.4, 8.2, ss(0, 1.6, u)), 6.4, 2.1, 0.1, 34],
   tail: (u) => [140 - 7 * u, 3, lerp(7.0, 6.1, ss(0, 1.6, u)), 13.9, 2.55, 0.35, 34],
-  exploded: (u) => [34 + 5 * u, 13, 23, 6.2, 3.0, 0, 36],
-  hero: (u) => [2 + 5 * u, 1.5, 14.2, 4.9, 2.4, 0, 36],
+  exploded: (u) => [34 + 5 * u, 13, 21.5, 4.96, 3.1, 0, 36],
+  hero: (u) => [2 + 5 * u, 1.5, 11.6, 4.9, 2.4, 0, 37],
 };
 const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}
-.f{position:absolute}.ttl{left:44px;top:32px;font-size:20px;font-weight:650}.num{left:41px;top:52px;font-size:104px;line-height:1.08;font-weight:560;letter-spacing:-.05em}.unit{left:44px;top:166px;font-size:17px;color:#5b615d;line-height:1.4}
+.f{position:absolute}.bk{left:22px;top:20px;width:262px;height:206px;background:rgba(241,242,240,.86);border-radius:2px}.bs div.on{z-index:1}.ttl{left:44px;top:32px;font-size:20px;font-weight:650}.num{left:41px;top:52px;font-size:104px;line-height:1.08;font-weight:560;letter-spacing:-.05em}.unit{left:44px;top:166px;font-size:17px;color:#5b615d;line-height:1.4}
 .bs{right:44px;top:34px;width:212px}.bs div{height:42px;line-height:40px;border:1px solid #cfd2cd;border-radius:3px;padding:0 15px;margin-bottom:8px;font-size:16px;font-weight:500;background:rgba(241,242,240,.88)}.bs div.on{background:#1b1e1c;color:#f1f2f0;border-color:#1b1e1c}
-.ft{left:44px;bottom:26px;font-size:15px;color:#5b615d}.nt{left:0;top:0;font-size:19px;font-weight:620;line-height:1.28;white-space:nowrap;background:rgba(241,242,240,.9);padding:4px 9px;border-radius:2px}.nt small{display:block;font-size:15px;font-weight:400;color:#5b615d}
+.ft{left:34px;bottom:22px;padding:4px 10px;background:rgba(241,242,240,.86);font-size:15px;color:#5b615d}.nt{left:0;top:0;font-size:19px;font-weight:620;line-height:1.28;white-space:nowrap;background:rgba(241,242,240,.9);padding:4px 9px;border-radius:2px}.nt small{display:block;font-size:15px;font-weight:400;color:#5b615d}
 svg.ln{left:0;top:0;width:100%;height:100%;overflow:visible}svg.ln line{stroke:#1b1e1c;stroke-width:1.2}svg.ln circle{fill:#1b1e1c}.cu{left:0;top:0;width:34px;height:34px}.rg{left:-26px;top:-26px;width:52px;height:52px;border:2.5px solid #ff5a1f;border-radius:50%}`;
 
 export function makeFilm(TL) {
@@ -55,9 +55,9 @@ export function makeFilm(TL) {
     const f = {x: lerp(9, 0, k), y: lerp(2.4, 0, k) + 0.06 * Math.sin(t * 1.6) * calm, z: lerp(-9, 0, k), yaw: lerp(-50, 0, k) + 6 * Math.sin(Math.PI * k), roll: 17 * Math.sin(Math.PI * Math.min(1, k * 1.05)) + 0.8 * Math.sin(t * 1.3 + 1.1) * calm, pitch: 5 * Math.sin(Math.PI * k) + 0.6 * Math.sin(t * 1.7) * calm};
     f.yaw += turnAt(t);
     if (t > END + 1) {
-      const u = t - END - 1; const q = ss(0, 1, u);
+      const u = t - END - 1; const g = 9 / (TL.duration - END - 1.12) ** 2; const q = ss(0, 1, u);
       f.yaw += 26 * q; f.roll += 24 * q; f.pitch += 9 * q;
-      f.x -= Math.cos(f.yaw * D) * 7.5 * u * u; f.z += Math.sin(f.yaw * D) * 7.5 * u * u; f.y += 4.2 * u * u;
+      f.x -= Math.cos(f.yaw * D) * g * u * u; f.z += Math.sin(f.yaw * D) * g * u * u; f.y += 0.64 * g * u * u;
     }
     return f;
   };
@@ -81,7 +81,7 @@ export function filmSim(TL) {
     const F = makeFilm(TL);
     const st = createStage({canvas, texSize: 8192, samples: 8});
     const app = document.getElementById('app');
-    app.insertAdjacentHTML('beforeend', `<style>${CSS}</style><svg class="f ln"></svg><div class="f lb"></div><div class="f ttl">AH-64D Apache Longbow</div><div class="f num"></div><div class="f unit">rpm, main rotor<br><span></span></div>
+    app.insertAdjacentHTML('beforeend', `<style>${CSS}</style><svg class="f ln"></svg><div class="f lb"></div><div class="f bk"></div><div class="f ttl">AH-64D Apache Longbow</div><div class="f num"></div><div class="f unit">rpm, main rotor<br><span></span></div>
       <div class="f bs">${[...F.script.filter((e) => ACTS.includes(e.act)).map((e) => [e.act, SYS[e.act].name]), ['exploded', 'Explode']].map(([k, n]) => `<div data-k="${k}">${n}</div>`).join('')}</div><div class="f ft">Unofficial study model, not affiliated with any manufacturer or the US Army.</div>
       <svg class="f cu" viewBox="0 0 26 26"><path d="M4 2l17 10-8 1.6-4 7.4z" fill="#1b1e1c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="f rg"></div>`);
     const q = (s) => app.querySelector(s); const btn = (k) => q(`[data-k=${k}]`);
@@ -120,10 +120,12 @@ export function filmSim(TL) {
         for (const k in P0) ph[k] = P0[k] + (F.m[k] / 60) * TAU * c;
         const open = {}; const work = {};
         for (const a of ACTS) { open[a] = F.openOf(a, t); for (const w of SYS[a].work) work[w] = Math.max(work[w] || 0, open[a]); }
-        const track = 0.9 - 0.75 * ss(F.END + 1, F.END + 1.9, t); const back = (v) => v * (1 - track);
+        const track = 1 - 0.85 * ss(F.END + 1, F.END + 1.9, t); const back = (v) => v * (1 - track);
         const near = open.nose;
+        // on the turntable the camera aims at the middle of the aircraft, which swings round the mast
+        const mid = 2.5 * ss(F.EXP, F.EXP + 1, t) * (1 - ss(F.ASM + 0.6, F.ASM + 1.6, t)); const mx = mid * Math.cos(f.yaw * D); const mz = -mid * Math.sin(f.yaw * D);
         st.frame({m: F.m, ph, open, explode: ex, cut: 0, xray: 0, thermal: 0, work, slew: {az: 22 * near * Math.sin(t * 2), el: 6 * near * Math.sin(t * 1.4)}, flight: {...f, y: f.y + F.m.height}},
-          {t: [tx - back(f.x), ty - back(f.y), tz - back(f.z)], az, el, d, fov, sx: -0.012, sy: 0.0});
+          {t: [tx - back(f.x) + mx, ty - back(f.y), tz - back(f.z) + mz], az, el, d, fov, sx: -0.012, sy: 0.0});
         q('.num').textContent = n0(F.m.rotor); const sc = F.scaleAt(t); q('.unit span').textContent = `drawn at 1/${sc < 21 ? 20 : sc > 900 ? 1000 : Math.round(sc / 10) * 10} speed`;
         labels(t);
         // the cursor reaches each button as its act starts

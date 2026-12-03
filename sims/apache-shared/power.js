@@ -162,7 +162,7 @@ export function buildPower(node) {
       p.box('dark', L * 0.9, 0.004, 0.016, (A.x + B.x) / 2, (A.y + B.y) / 2 + 0.051, 0, 0, 0, Math.atan2(d.y, d.x));
       p.n('shaft couplings', 2);
     });
-    node('', {inside: true, ex: [0.25 + i * 0.3, 0.35, 0]}, (p) => {
+    node('', {inside: true, under: ['boom'], ex: [0.25 + i * 0.3, 0.35, 0]}, (p) => {
       const c = i === 0 ? A.clone().lerp(B, 0.52) : B;
       for (const q of i === 0 ? [c, B] : i === 1 ? [A.clone().lerp(B, 0.5), B] : [A.clone().lerp(B, 0.5)]) {
         p.torus('gearbox', 0.085, 0.024, q, d, 24, 8); p.rbox('rib', 0.04, 0.16, 0.16, 0.01, q.x, q.y - 0.14, 0); p.n('hanger bearings');

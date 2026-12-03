@@ -197,9 +197,9 @@ const spot = (e) => {
   if (e[1] === 'explode' || e[1] === 's') { const v = e[1] === 's' ? s : explodeTo; return [r.left + 8 + (r.width - 16) * v, r.top + r.height / 2]; }
   return [r.left + Math.min(r.width * 0.6, 120), r.top + r.height * 0.6];
 };
-const tourLabel = () => { $('#tour').textContent = AP.on ? (size.phone ? 'Take over' : 'Auto tour: click anywhere to take over') : 'Resume tour'; };
+const tourLabel = () => { $('#tour').textContent = AP.on ? (size.phone ? 'Take over' : 'Auto tour: click anywhere to take over') : tourDue && !lastInput ? 'Start tour' : 'Resume tour'; };
 const reset = () => { sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = {from: s, to: 1, t0: T, dur: 2.5}; sync(); };
-const startTour = () => { AP.on = true; AP.t0 = T; AP.i = 0; AP.drag = null; AP.from = [...AP.pos]; document.body.classList.remove('clean'); reset(); tourLabel(); };
+const startTour = () => { tourDue = 0; AP.on = true; AP.t0 = T; AP.i = 0; AP.drag = null; AP.from = [...AP.pos]; document.body.classList.remove('clean'); reset(); tourLabel(); };
 const takeOver = () => { lastInput = T; if (!AP.on) return; AP.on = false; AP.drag = null; tourLabel(); };
 function tour() {
   let c = T - AP.t0;

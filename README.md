@@ -6,6 +6,8 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/apache-teardown/)
 
+Watch the [21 second film](https://github.com/SimSI2027/apache-teardown/releases/download/v1.0/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/apache-teardown/releases/download/v1.0/apache-short.mp4).
+
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
 ## Controls

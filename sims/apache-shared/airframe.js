@@ -360,10 +360,10 @@ export function buildAirframe(node) {
     });
   }
   // ---------------------------------------------------------------- fin, stabilator
-  node('finP', {panel: true, cut: 'fin', ex: [1.0, 0.2, 0.85]}, (p) => p.shell('skin|fin', 'bay|fin', fin, 1.1, 3.655, 24, 0, 0.8, 22, 0.014, true, 'rim|fin'));
-  node('finS', {ex: [1.0, 0.2, -0.75]}, (p) => { p.side = -1; p.shell('skin', 'bay', fin, 1.1, 3.655, 24, 0, 0.8, 22, 0.014, true, 'rim'); });
+  node('finP', {panel: true, cut: 'fin', ex: [1.0, 0.2, 0.85]}, (p) => p.shell('skin|fin', 'bay|fin', fin, 1.1, 3.655, 24, 0, 0.8, 22, 0.014, true, 'skin|fin'));
+  node('finS', {ex: [1.0, 0.2, -0.75]}, (p) => { p.side = -1; p.shell('skin', 'bay', fin, 1.1, 3.655, 24, 0, 0.8, 22, 0.014, true, 'skin2'); });
   node('fin', {ex: [1.0, 0.2, 0]}, (p) => {
-    for (const sd of [1, -1]) { p.side = sd; p.shell('skin2', 'bay', fin, 1.1, 3.655, 18, 0.8, 1, 4, 0.01, true, 'rim'); }
+    for (const sd of [1, -1]) { p.side = sd; p.shell('skin2', 'bay', fin, 1.1, 3.655, 18, 0.8, 1, 4, 0.01, true, 'skin2'); }
     p.side = 1;
     // blunt trailing edge
     p.shell('skin2', 'skin2', (y, v) => { const a = fin(y, 1); a.z *= 1 - 2 * v; return a; }, 1.1, 3.655, 18, 0, 1, 1, 0, true);
@@ -389,11 +389,11 @@ export function buildAirframe(node) {
   node('stabTop', {panel: true, cut: 'fin', ex: [1.6, 0.55, 0.2]}, (p) => p.shell('skin|fin', 'bay|fin', S(true), 0.08, 1.64, 8, 0.06, 0.92, 12, 0.008, false, 'skin|fin'));
   node('stab', {ex: [1.55, -0.15, 0]}, (p) => {
     p.shell('skin', 'skin2', S(true), -1.7, 0.08, 10, 0, 1, 14, 0.008, false, 'skin2');
-    p.shell('skin', 'bay', S(true), 0.08, 1.7, 10, 0, 0.06, 2, 0.008, false, 'skin2'); p.shell('skin', 'bay', S(true), 0.08, 1.7, 10, 0.92, 1, 2, 0.008, false, 'skin2'); p.shell('skin', 'bay', S(true), 1.64, 1.7, 1, 0.06, 0.92, 10, 0.008, false, 'skin2');
+    p.shell('skin', 'skin2', S(true), 0.08, 1.7, 10, 0, 0.06, 2, 0.008, false, 'skin2'); p.shell('skin', 'skin2', S(true), 0.08, 1.7, 10, 0.92, 1, 2, 0.008, false, 'skin2'); p.shell('skin', 'skin2', S(true), 1.64, 1.7, 1, 0.06, 0.92, 10, 0.008, false, 'skin2');
     for (const z of [0.12, 0.36, 0.6, 0.84, 1.08, 1.32, 1.5]) { const a = S(false)(z, 0.08); const b = S(false)(z, 0.9); p.rbox('rib', b.x - a.x, 0.05, 0.012, 0.003, (a.x + b.x) / 2, 1.23, z); }
     for (const v of [0.25, 0.62]) { const a = S(false)(0.1, v); const b = S(false)(1.6, v); p.cyl('rib', V(a.x, 1.25, a.z), V(b.x, 1.25, b.z), 0.014, 0.014, 6); }
     p.n('tailplane ribs', 7);
-    p.shell('skin2', 'bay', S(false), -1.7, 1.7, 12, 0, 1, 14, 0.008, true, 'skin2');
+    p.shell('skin2', 'skin2', S(false), -1.7, 1.7, 12, 0, 1, 14, 0.008, true, 'skin2'); p.shell('bay', 'bay', (z, v) => S(false)(z, v).add(V(0, 0.012, 0)), 0.1, 1.62, 8, 0.1, 0.9, 10, 0, false);
     for (const z of [1.7, -1.7]) p.shell('skin2', 'skin2', (v, u) => S(true)(z, v).lerp(S(false)(z, v), u), 0, 1, 14, 0, 1, 1, 0, z < 0);
     p.cyl('strut', V(14.2, 1.3, 0.12), V(14.2, 1.3, -0.12), 0.04, 0.04, 12);
   });

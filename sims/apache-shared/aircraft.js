@@ -42,6 +42,9 @@ export function buildAircraft(opts = {}) {
     g.matrixAutoUpdate = false;
     root.add(g);
     const n = {name, g, ex: V(...(o.ex || [0, 0, 0])), ...o, exv: V(...(o.ex || [0, 0, 0])), exl: V(...(o.exl || [0, 0, 0])), rnd: nodes.length * 0.618 % 1};
+    // the tail drive runs just under the spine: only there for the eye while the spine or fin is open
+    if (/^tshaft/.test(name)) n.under = ['boom'];
+    if (/^(igb|finShaft)/.test(name)) n.under = ['boom', 'fin'];
     nodes.push(n);
     if (name) byName[name] = n;
     return n;

@@ -42,7 +42,9 @@ export const cheek = loft((x) => {
   const [w, yt, yb] = CHEEK(x);
   const wi = Math.min(LOW(Math.max(1.24, x))[2], 0.6) * (x < 1.24 ? 0.86 : 1);
   const k = clamp((x - 0.72) / 0.25);
-  return [[wi - 0.06, yt + 0.11 * k], [w - 0.03 * k, yt], [w, yt - 0.05 * k], [w - 0.03 * k, yb + 0.035 * k], [lerp(wi - 0.06, wi * 0.45, k), yb]];
+  // the inboard lower lip sits on the belly (a lip hanging 4 to 9 cm under it left a slit that showed the rack)
+  const yl = Math.max(yb, hull(Math.max(x, 1.3), 0.8).y - 0.004);
+  return [[wi - 0.06, yt + 0.11 * k], [w - 0.03 * k, yt], [w, yt - 0.05 * k], [w - 0.03 * k, yb + 0.035 * k], [lerp(wi - 0.06, wi * 0.55, k), lerp(yb, yl, k)]];
 }, [0.02, 0.02, 0.05]);
 // canopy side plane
 export const zSide = (x, y) => 0.578 + 0.014 * (x - 1.24) - 0.17 * (y - 1.8);
@@ -114,10 +116,14 @@ export function buildAirframe(node) {
   // nose shell
   both('nose', 'nose', {ex: [-0.75, 0.15, 0.75]}, (p, s, b, r) => {
     p.shell(s, b, nose, 0.5, 1.26, 10, 0, 0.62, 16, T, true, s);
+    // a wall behind the seams, so looking through a seam shows skin, not the avionics bay
+    for (const x of [0.54, 1.2]) for (const fl of [true, false]) p.shell(s, s, (u, v) => nose(x, v * 0.62).lerp(V(x, 1.64, 0), u), 0, 1, 1, 0, 1, 16, 0, fl);
   });
   node('noseBelly', {ex: [-0.4, -0.55, 0]}, (p) => {
-    for (const sd of [1, -1]) { p.side = sd; const t = sd > 0 ? '|nose' : ''; p.shell(`skin${t}`, `bay${t}`, nose, 0.5, 1.26, 8, 0.62, 1, 10, T, true, `skin2${t}`); }
+    for (const sd of [1, -1]) { p.side = sd; const t = sd > 0 ? '|nose' : ''; p.shell(`skin${t}`, `bay${t}`, nose, 0.5, 1.26, 8, 0.62, 1, 10, T, true, `skin2${t}`); for (const x of [0.54, 1.2]) for (const fl of [true, false]) p.shell(`skin${t}`, `skin${t}`, (u, v) => nose(x, 0.62 + v * 0.38).lerp(V(x, 1.64, 0), u), 0, 1, 1, 0, 1, 10, 0, fl); }
     p.side = 1;
+    // a post behind the centre seam of the nose, so the seam shows skin and not the bay plate
+    p.rbox('skin2', 0.08, 0.4, 0.2, 0.01, 1.0, 1.72, 0);
     // the chin plate between the two forward bays
     p.rbox('skin2', 0.5, 0.04, 0.8, 0.015, 1.1, 1.06, 0);
     // the front of the chin: closes the step under the nose (close-up: tads_old_close)
@@ -125,7 +131,7 @@ export function buildAirframe(node) {
     // the ledge that wraps the turret
     for (const sd of [1, -1]) { p.side = sd; const g = new THREE.ExtrudeGeometry(new THREE.Shape([[0.15, 1.875], [0.29, 1.95], [0.43, 1.955], [0.45, 1.68], [0.385, 1.75], [0.17, 1.85]].map(([z, y]) => new THREE.Vector2(z, y))), {depth: 0.2, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelOffset: -0.012, bevelSegments: 2}); g.rotateY(-Math.PI / 2); g.translate(0.6, 0, 0); p.add(g, 'skin2'); for (const [z, y] of [[0.3, 1.91], [0.41, 1.91], [0.42, 1.74]]) p.cyl('antenna', V(0.39, y, z), V(0.38, y, z), 0.01, 0.01, 8); }
     p.side = 1;
-    p.shell('dark', 'dark', (u, v) => nose(0.515, v).lerp(V(0.515, 1.64, 0), u), 0, 1, 1, 0, 1, 30, 0, true); p.side = -1; p.shell('dark', 'dark', (u, v) => nose(0.515, v).lerp(V(0.515, 1.64, 0), u), 0, 1, 1, 0, 1, 30, 0, true); p.side = 1; p.rbox('dark', 0.16, 0.2, 0.3, 0.02, 0.56, 1.42, 0);
+    p.shell('antenna', 'antenna', (u, v) => nose(0.515, v).lerp(V(0.515, 1.64, 0), u), 0, 1, 1, 0, 1, 30, 0, true); p.side = -1; p.shell('antenna', 'antenna', (u, v) => nose(0.515, v).lerp(V(0.515, 1.64, 0), u), 0, 1, 1, 0, 1, 30, 0, true); p.side = 1; p.rbox('antenna', 0.16, 0.2, 0.3, 0.02, 0.56, 1.42, 0);
   });
   // hull: cockpit tub, mid, aft, boom
   const H = [['tub', 'cheek', 1.24, 3.3, 14, 0.8], ['mid', 'mid', 3.3, 5.5, 12, 0.85], ['aft', 'boom', 5.5, 8.1, 12, 0.8], ['boomA', 'boom', 8.1, 10.9, 12, 0.75], ['boomB', 'boom', 10.9, 13.82, 12, 0.75]];
@@ -146,6 +152,8 @@ export function buildAirframe(node) {
     p.shell(s, b, deck, 3.6, 5.5, 14, 0.36, 1, 14, T, true, r);
     p.shell(s, b, deck, 3.6, 4.6, 8, 0, 0.36, 8, T, true, r);
     p.shell(s, b, deck, 4.6, 5.32, 6, 0.22, 0.36, 4, T, true, r);
+    // a front wall behind the lip, so the slit under the roof edge shows skin, not the gearbox at the far end
+    for (const fl of [true, false]) p.shell(s, s, (u, v) => deck(3.62, v * 0.36).lerp(V(3.62, 2.55, 0), u), 0, 1, 1, 0, 1, 10, 0, fl);
     doors(p, s, deck, DOORS.houseA);
   });
   both('houseB', 'mid', {ex: [0.3, 0.45, 0.75]}, (p, s, b, r) => {
@@ -156,9 +164,10 @@ export function buildAirframe(node) {
   });
   both('spineA', 'boom', {ex: [0.45, 0.75, 0.3]}, (p, s, b, r) => { if (s.includes('|')) p.shell(s, b, deck, 8.1, 10.9, 14, 0, 1, 12, T, true, r); else { p.shell(s, b, deck, 8.1, 10.9, 14, 0.5, 1, 6, T, true, r); p.shell('skin|boom', 'bay|boom', deck, 8.1, 10.9, 14, 0, 0.5, 6, T, true, 'skin|boom'); } });
   both('spineB', 'boom', {ex: [0.7, 0.75, 0.3]}, (p, s, b, r) => { if (s.includes('|')) p.shell(s, b, deck, 10.9, 12.96, 10, 0, 1, 12, T, true, r); else { p.shell(s, b, deck, 10.9, 12.96, 10, 0.5, 1, 6, T, true, r); p.shell('skin|boom', 'bay|boom', deck, 10.9, 12.96, 10, 0, 0.5, 6, T, true, 'skin|boom'); } });
+  // the boot round the mast: it closes the roof opening (0.72 x 0.7 m), so the gearbox below cannot be seen from above. It dissolves with the doghouse when that opens.
+  node('houseBoot', {panel: true, cut: 'mid', ex: [0.0, 0.25, 0.95]}, (p) => p.lathe('skin2|mid', [[-0.03, 0.19], [-0.03, 0.58], [0.0, 0.58], [0.04, 0.52], [0.1, 0.3], [0.15, 0.205]], V(4.96, 3.0, 0), V(0, 1, 0), 40));
   // things that stand on the roof
   node('roofFit', {ex: [0.1, 0.95, 0]}, (p) => {
-    p.torus('antenna', 0.27, 0.022, V(4.96, 3.01, 0), V(0, 1, 0.0), 32, 8);
     p.rbox('skin2', 0.46, 0.2, 0.42, 0.08, 3.9, 3.085, 0);
     for (const s of [1, -1]) { const t = s > 0 ? '|mid' : ''; p.rbox(`skin2${t}`, 0.3, 0.17, 0.3, 0.035, 4.06, 3.045, s * 0.375); p.rbox(`dark${t}`, 0.02, 0.11, 0.21, 0.02, 3.906, 3.05, s * 0.375); }
     p.cyl('antenna', V(4.3, 3.1, 0.3), V(4.33, 3.38, 0.3), 0.022, 0.012, 8);
@@ -167,13 +176,17 @@ export function buildAirframe(node) {
     p.lathe('antenna', [[0, 0.13], [0.05, 0.14], [0.09, 0.12], [0.12, 0.06], [0.125, 0]], V(5.95, 2.95, 0), V(0, 1, 0), 24);
     p.cyl('antenna', V(9.6, 1.74, 0), V(9.64, 2.0, 0), 0.016, 0.01, 6);
   });
+  // the rail along the cockpit sill: it shuts the slit between the hull's top edge and the canopy, where you could look into the tub
+  node('canopyRail', {}, (p) => {
+    for (const sd of [1, -1]) { p.side = sd; p.tube('skin2', Array.from({length: 22}, (_, i) => { const q = hull(1.3 + i * 0.1, 0); return [q.x, q.y + 0.004, q.z]; }), 0.034, 10); }
+  });
   // ---------------------------------------------------------------- frames and stringers (always there, behind the skin)
   node('framesFwd', {ex: [0, -0.12, 0]}, (p) => {
     for (const sd of [1, -1]) {
       p.side = sd;
-      for (const x of [1.3, 1.75, 2.2, 2.7, 3.2, 3.64]) p.frame('rib', hull, x, 0, 0.98, 18, 0.075, 0.01, T + 0.006);
-      for (const x of [0.62, 0.95, 1.22]) p.frame('rib', nose, x, 0.04, 0.96, 18, 0.05, 0.01, T + 0.004);
-      for (const v of [0.03, 0.22, 0.42, 0.6, 0.8]) p.stringer('rib', hull, v, 1.28, 3.6, 8, 0.018, T + 0.016);
+      for (const x of [1.3, 1.75, 2.2, 2.7, 3.2, 3.64]) p.frame('rib', hull, x, 0.24, 0.98, 18, 0.075, 0.01, T + 0.006);
+      for (const x of [0.66, 0.95, 1.22]) p.frame('rib', nose, x, 0.08, 0.96, 18, 0.05, 0.01, T + 0.02);
+      for (const v of [0.26, 0.42, 0.6, 0.8]) p.stringer('rib', hull, v, 1.28, 3.6, 8, 0.018, T + 0.016);
     }
   });
   node('framesMid', {inside: true, under: ['mid', 'boom'], ex: [0, 0, 0]}, (p) => {
@@ -254,21 +267,21 @@ export function buildAirframe(node) {
     p.shell(s, s.includes('|') ? b : 'skin2', cheek, 0.722, 2.35, 22, 0, 1, 40, T, true, r);
     p.shell(s, b, cheek, 2.35, 4.0, 14, 0, 1, 40, T, true, r);
     doors(p, s, cheek, DOORS.cheek);
-    for (const fl of [true, false]) p.shell(s, s, (u, v) => cheek(0.724, v).lerp(V(0.724, 1.28, 0.46), u), 0, 1, 1, 0, 1, 24, 0, fl);
+    for (const fl of [true, false]) p.shell(s, s, (u, v) => cheek(0.724, v).lerp(V(0.724, 1.06, 0.1), u), 0, 1, 1, 0, 1, 24, 0, fl);
     for (const x of [1.4, 1.7, 2.0, 2.3, 2.6, 2.9, 3.2, 3.5, 3.8]) { const q = cheek(x, 0.27); p.cyl(s.replace('skin', 'antenna'), q, q.clone().add(V(0, 0, 0.008)), 0.016, 0.014, 10); }
   });
-  node('cheekAftP', {panel: true, cut: 'cheek', ex: [0.35, -0.1, 1.2]}, (p) => { p.shell('skin|cheek', 'bay|cheek', cheek, 4.0, 5.95, 18, 0, 1, 40, T, true, 'skin|cheek'); doors(p, 'skin|cheek', cheek, DOORS.cheekAft); for (const [y, w] of [[1.52, 0.1], [1.2, 0.14]]) p.rbox('dark|cheek', w, 0.1, 0.02, 0.004, 4.32, y, 1.016); });
-  node('cheekAftS', {ex: [0.35, -0.1, -1.2]}, (p) => { p.side = -1; p.shell('skin', 'bay', cheek, 4.0, 5.95, 18, 0, 1, 40, T, true, 'rim'); doors(p, 'skin', cheek, DOORS.cheekAft); });
+  node('cheekAftP', {panel: true, cut: 'cheek', ex: [0.35, -0.1, 1.2]}, (p) => { p.shell('skin|cheek', 'bay|cheek', cheek, 4.0, 5.95, 18, 0, 1, 40, T, true, 'skin|cheek'); doors(p, 'skin|cheek', cheek, DOORS.cheekAft); for (const [y, w] of [[1.52, 0.1], [1.2, 0.14]]) p.rbox('antenna|cheek', w, 0.1, 0.02, 0.004, 4.32, y, 1.016); });
+  node('cheekAftS', {ex: [0.35, -0.1, -1.2]}, (p) => { p.side = -1; p.shell('skin', 'bay', cheek, 4.0, 5.95, 18, 0, 1, 40, T, true, 'skin'); doors(p, 'skin', cheek, DOORS.cheekAft); });
   for (const sd of [1, -1]) {
     node(`rack${sd > 0 ? 'P' : 'S'}`, {inside: true, ex: [-0.15, -0.05, 0.98 * sd], open: {airframe: [0, 0, 0.22 * sd]}}, (p) => {
       p.side = sd;
-      for (const x of [0.95, 1.4, 1.9, 2.36, 2.85, 3.35, 3.95, 4.5, 5.1, 5.6]) p.frame('rib', cheek, x, 0.05, 0.95, 30, 0.045, 0.01, T + 0.012);
-      for (const v of [0.12, 0.3, 0.5, 0.72, 0.9]) p.stringer('rib', cheek, v, 0.96, 5.6, 18, 0.016, T + 0.016);
-      p.box('bay', 0.5, 0.012, 0.22, 1.45, 1.03, 0.73); p.box('bay', 2.35, 0.012, 0.31, 2.88, 1.03, 0.775); p.box('bay', 0.9, 0.012, 0.28, 4.48, 1.0, 0.76); p.box('bay', 0.9, 0.01, 0.26, 4.5, 1.32, 0.74);
-      for (const [x, y, w, h, m] of [[4.32, 1.15, 0.5, 0.26, 'box'], [4.8, 1.14, 0.44, 0.24, 'dark'], [4.3, 1.46, 0.44, 0.24, 'dark'], [4.8, 1.46, 0.46, 0.25, 'box']]) { p.rbox(m, w, h, 0.26, 0.012, x, y, 0.71); for (const k of [-0.3, -0.1, 0.1]) p.cyl('brass', V(x + k * w, y - h * 0.2, 0.84), V(x + k * w, y - h * 0.2, 0.86), 0.016, 0.014, 10); for (let j = 0; j < 4; j++) p.box('line', w * 0.4, 0.006, 0.006, x + w * 0.2, y + h * (0.05 + j * 0.09), 0.842); for (const k of [-0.44, 0.44]) p.cyl('steel', V(x + k * w, y + h * 0.5, 0.81), V(x + k * w, y + h * 0.5 + 0.02, 0.81), 0.012, 0.012, 6); }
+      for (const x of [1.05, 1.4, 1.9, 2.36, 2.85, 3.35, 3.95, 4.5, 5.1, 5.6]) p.frame('rib', cheek, x, 0.05, 0.95, 30, 0.045, 0.01, T + 0.012);
+      for (const v of [0.12, 0.3, 0.5, 0.72, 0.9]) p.stringer('rib', cheek, v, 1.06, 5.6, 18, 0.016, T + 0.016);
+      p.box('bay', 0.5, 0.012, 0.22, 1.45, 1.09, 0.73); p.box('bay', 2.35, 0.012, 0.31, 2.88, 1.09, 0.775); p.box('bay', 0.9, 0.012, 0.28, 4.48, 1.0, 0.76); p.box('bay', 0.9, 0.01, 0.26, 4.5, 1.32, 0.74);
+      for (const [x, y, w, h, m] of [[4.32, 1.23, 0.5, 0.26, 'box'], [4.8, 1.22, 0.44, 0.24, 'dark'], [4.3, 1.5, 0.44, 0.24, 'dark'], [4.8, 1.5, 0.46, 0.25, 'box']]) { p.rbox(m, w, h, 0.26, 0.012, x, y, 0.71); for (const k of [-0.3, -0.1, 0.1]) p.cyl('brass', V(x + k * w, y - h * 0.2, 0.84), V(x + k * w, y - h * 0.2, 0.86), 0.016, 0.014, 10); for (let j = 0; j < 4; j++) p.box('line', w * 0.4, 0.006, 0.006, x + w * 0.2, y + h * (0.05 + j * 0.09), 0.842); for (const k of [-0.44, 0.44]) p.cyl('steel', V(x + k * w, y + h * 0.5, 0.81), V(x + k * w, y + h * 0.5 + 0.02, 0.81), 0.012, 0.012, 6); }
       p.tube('wire', [[3.9, 1.34, 0.95], [4.3, 1.31, 0.93], [4.9, 1.31, 0.9], [5.5, 1.36, 0.72]], 0.013, 20); p.tube('hose', [[3.9, 1.05, 0.9], [4.6, 1.04, 0.92], [5.3, 1.1, 0.78], [5.6, 1.3, 0.6]], 0.016, 20);
       p.box('bay', 2.4, 0.01, 0.3, 2.8, 1.3, 0.78);
-      const boxes = [[1.16, 1.15, 0.3, 0.2, 0.16, 'dark'], [1.64, 1.16, 0.36, 0.22, 0.26, 'box'], [2.12, 1.16, 0.34, 0.22, 0.28, 'dark'], [2.6, 1.15, 0.36, 0.2, 0.28, 'box'], [3.1, 1.16, 0.4, 0.22, 0.28, 'box'], [3.64, 1.16, 0.44, 0.22, 0.28, 'dark'], [1.9, 1.42, 0.3, 0.18, 0.26, 'box'], [2.36, 1.43, 0.4, 0.19, 0.26, 'dark'], [2.94, 1.43, 0.5, 0.2, 0.26, 'box'], [3.6, 1.45, 0.46, 0.22, 0.26, 'box']];
+      const boxes = [[1.16, 1.23, 0.3, 0.2, 0.16, 'dark'], [1.64, 1.24, 0.36, 0.22, 0.26, 'box'], [2.12, 1.24, 0.34, 0.22, 0.28, 'dark'], [2.6, 1.23, 0.36, 0.2, 0.28, 'box'], [3.1, 1.24, 0.4, 0.22, 0.28, 'box'], [3.64, 1.24, 0.44, 0.22, 0.28, 'dark'], [1.9, 1.47, 0.3, 0.18, 0.26, 'box'], [2.36, 1.48, 0.4, 0.19, 0.26, 'dark'], [2.94, 1.48, 0.5, 0.2, 0.26, 'box'], [3.6, 1.5, 0.46, 0.22, 0.26, 'box']];
       // how far out things may sit at x, behind the skin of the tapering nose end
       const reach = (x) => (x < 1.25 ? lerp(0.76, 0.85, clamp((x - 1) / 0.25)) : x < 2 ? lerp(0.85, 0.925, (x - 1.25) / 0.75) : 0.935);
       boxes.forEach(([x, y, w, h, d, m], i) => {
@@ -287,7 +300,7 @@ export function buildAirframe(node) {
       p.tube('wire', [[1.25, 1.28, 0.83], [2.0, 1.315, 0.93], [3.0, 1.32, 0.95], [3.9, 1.34, 0.94]], 0.013, 30);
       p.n('looms', 8);
       // cooling duct along the bottom
-      p.tube('line', [[0.95, 1.08, 0.62], [1.3, 1.07, 0.68], [2.4, 1.06, 0.64], [3.8, 1.06, 0.64]], 0.045, 30, 10);
+      p.tube('line', [[0.95, 1.2, 0.6], [1.3, 1.17, 0.64], [2.4, 1.15, 0.62], [3.8, 1.14, 0.62]], 0.04, 30, 10);
       p.n('ducts');
       // sensor on the front face
       p.cyl('antenna', V(0.98, 1.2, 0.76), V(0.9, 1.2, 0.81), 0.035, 0.03, 12);
@@ -391,6 +404,8 @@ export function buildAirframe(node) {
       p.side = sd;
       const N = [[6.98, 7.5, 0.1, 0.6, true], [6.98, 7.5, 0.6, 1, false], [6.98, 7.5, 0, 0.1, false], [7.5, 7.68, 0, 1, false]];
       for (const [a, b, v0, v1, open] of N) { const t = open ? tag : ''; p.shell(`skin${t}`, `dark${t}`, nacelle, a, b, 6, v0, v1, 44 * (v1 - v0) | 0, 0.03, true, `dark${t}`); }
+      // the rear engine-bay wall behind the ducts: from the back you see the exhaust, not the cowl's inside
+      for (const fl of [true, false]) p.shell('dark', 'dark', (u, v) => nacelle(6.99, v).lerp(V(6.99, 2.35, 1.03), u), 0, 1, 1, 0, 1, 44, 0, fl);
       for (const [y, z0] of [[2.56, 1.16], [2.36, 1.2], [2.15, 1.16]]) { p.tube('hot', [[6.86, 2.4 + (y - 2.36) * 0.4, 1.04], [7.05, y - 0.01, 1.05], [7.25, y, z0 - 0.04], [7.48, y, z0]], 0.093, 18, 16); p.torus('steel', 0.097, 0.008, V(7.08, y - 0.008, 1.06), V(1, 0, 0.1), 24, 6); p.torus('steel', 0.097, 0.008, V(7.4, y, z0 - 0.008), V(1, 0, 0.1), 24, 6); }
       // three turned ducts behind the open end, and louvres on top
       for (const [y, w] of [[2.43, 0.44], [2.265, 0.5], [2.1, 0.4]]) { p.rbox('hot', 0.5, 0.14, w, 0.03, 7.36, y, 1.02, 0, 0.1, 0); p.rbox('dark', 0.05, 0.09, w - 0.08, 0.01, 7.6, y, 1.04, 0, 0.1, 0); }
@@ -406,6 +421,9 @@ export function buildAirframe(node) {
   node('finS', {ex: [1.0, 0.2, -0.75]}, (p) => { p.side = -1; p.shell('skin', 'bay', fin, 1.1, 3.655, 24, 0, 0.8, 22, 0.014, true, 'skin2'); });
   node('fin', {ex: [1.0, 0.2, 0]}, (p) => {
     for (const sd of [1, -1]) { p.side = sd; p.shell('skin2', 'bay', fin, 1.1, 3.655, 18, 0.8, 1, 4, 0.01, true, 'skin2'); }
+    p.side = 1;
+    // the tip cap: the fin is shut at the top, so nothing inside shows from above
+    for (const sd of [1, -1]) { p.side = sd; for (const fl of [true, false]) p.shell('skin2', 'skin2', (u, v) => { const q = fin(3.65, v); return V(q.x, q.y, q.z * (1 - u)); }, 0, 1, 1, 0, 1, 18, 0, fl); }
     p.side = 1;
     // blunt trailing edge
     p.shell('skin2', 'skin2', (y, v) => { const a = fin(y, 1); a.z *= 1 - 2 * v; return a; }, 1.1, 3.655, 18, 0, 1, 1, 0, true);
@@ -429,7 +447,7 @@ export function buildAirframe(node) {
     p.rbox('antenna', 0.1, 0.06, 0.09, 0.02, 14.98, 3.48, 0); p.ball('lens', 0.03, 15.02, 3.48, 0);
   });
   node('boomEnd', {ex: [1.3, 0, 0]}, (p) => {
-    for (const s of [1, -1]) { p.side = s; const t = s > 0 ? '|boom' : ''; p.shell(`skin2${t}`, `bay${t}`, (u, v) => hull(13.81, v).lerp(V(13.9 + 0.1 * Math.sin(Math.PI * v), 0.84, 0), u * 0.999), 0, 1, 5, 0, 1, 14, 0, false); p.shell(`skin${t}`, `skin${t}`, (u, v) => { const a = hull(13.1 + u * 0.72, 0); return V(a.x, a.y + 0.004, a.z * (1 - v)); }, 0, 1, 2, 0, 1, 1, 0, false); }
+    for (const s of [1, -1]) { p.side = s; const t = s > 0 ? '|boom' : ''; const cone = (u, v) => hull(13.81, v).lerp(V(13.9 + 0.1 * Math.sin(Math.PI * v), 0.84, 0), u * 0.999); for (const fl of [false, true]) p.shell(`skin2${t}`, `bay${t}`, cone, 0, 1, 5, 0, 1, 14, 0, fl); for (const fl of [false, true]) p.shell(`skin${t}`, `skin${t}`, (u, v) => { const a = hull(12.9 + u * 0.92, 0); return V(a.x, a.y + 0.004, a.z * (1 - v)); }, 0, 1, 2, 0, 1, 1, 0, fl); }
     p.side = 1; p.rbox('skin2', 0.3, 0.34, 0.2, 0.05, 13.9, 0.95, 0);
   });
   // in the hover the tailplane stands leading edge up (front photo: 22 degrees)

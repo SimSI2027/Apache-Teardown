@@ -66,7 +66,7 @@ export function buildPower(node) {
     rot('pturb', 'engine', 0.34, (p) => {
       const t = '|engine2';
       for (const x of [6.46, 6.52]) disc(p, `hot${t}`, at(x), 0.08, 0.165, 32, 0.02);
-      p.cyl(`steel${t}`, at(5.3), at(6.5), 0.024, 0.024, 14);
+      p.cyl(`steel${t}`, at(5.56), at(6.5), 0.024, 0.024, 14);
     });
     // nose gearbox: shaft in from the engine, turned 90° inboard
     node(`ngb${n}`, {inside: true, ex: [-0.75, 0.3, 1.35 * sd], open: {engines: [-0.85 * out, 0, 0.3 * out]}}, (p) => {

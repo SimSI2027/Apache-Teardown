@@ -55,7 +55,16 @@ fps while the tour runs (`node sims/tests/weak.mjs soft` or `low`). "Software" i
 - New on the lower steps: plain diffuse shaders, small pieces left out by size, a shadow redrawn every few frames, and on the last step the resolution gives way a little when it must. They look almost the same as the full quality.
 - The page recognises a software renderer and starts on the last step, with a coarser set of small parts. Slow machines are judged on real time now; the old clock was capped, so very slow frames barely counted.
 - Only the skins that open carry the see-through code now, which lets every GPU skip hidden pixels.
-- Load: 1.3 s to the first frame, with a loading screen and a bar that follows the shader programs. One 0.8 s block remains while the aircraft is built, behind that screen.
+- Load: 1.3 s to the first frame, with a loading screen and a bar that follows the shader programs. One 0.5 to 0.9 s block remains while the aircraft is built. A screen recording shows the loading screen up before it starts.
+- Limits of the table: steps 0 to 4 were measured before Phase 4. Re-measured after it, step 4 in software gives 25 fps at 1600x900 and 34 at 390x844. Step 4 there also uses the coarser parts and the shrinking resolution. A computer that only steps down to 4 keeps the full parts, so it will run slower than the table says. The step-down itself was seen on the integrated GPU, not in software, which starts on step 4.
+
+### Phase 4, page polish: done
+- Loading screen with progress, and a Controls card (button, Esc closes it). On desktop the open card covers the explode slider and the X-ray and Thermal buttons.
+- Close-up detail: hoses, looms, clamps and rivets in the engine bay; looms, hydraulic lines and clamps up the fin; a chin panel that closes the step under the nose.
+- New check `node sims/tests/leaks.mjs`: nothing inside may show through the closed skin, from 12 sides. It found avionics boxes and wires poking through the cheek skin; they were moved in. It still reports 21 small items (door edges, frame tips) and an avionics sliver seen only from below the floor. None is over 190 px in a 1600x900 frame, and none stood out in the stills.
+- X-ray: the aircraft used to blink away for 0.2 s, now the skin thins out. The small inside parts no longer pile up as a dark patch.
+- In the drivetrain view the main blades fade out, because one could stop in front of the gearboxes.
+- Critic check: all tour transitions scrubbed at 0.2 s. Opening and closing now start and stop softly. Callouts are clean for all 7 subsystems at 1600x900, 1280x720 and 390x844.
 
 ## Merged run (2026-12-02), finished
 

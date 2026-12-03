@@ -43,6 +43,14 @@ input[type=range]{width:100%;margin:0;height:22px;accent-color:var(--ink);cursor
 .tour{left:50%;top:22px;transform:translateX(-50%)}
 .tour button{height:30px;font-size:12px;background:var(--panel)}
 .tabs{display:none}
+#load{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:start;gap:12px;background:var(--paper,#f1f2f0);font-family:Inter,system-ui,sans-serif;color:var(--ink,#1b1e1c);transition:opacity .55s cubic-bezier(.6,0,.9,.35)}
+#load.gone{opacity:0;pointer-events:none}#load b{font-size:17px;font-weight:650;letter-spacing:-.01em}
+#load .bar{width:min(300px,70vw);height:3px;background:var(--line,#cfd2cd);overflow:hidden}#load .bar i{display:block;height:100%;background:var(--ink,#1b1e1c);transform:scaleX(.02);transform-origin:left;transition:transform .25s ease-out}
+#load span{font-size:13px;color:var(--soft,#5b615d)}
+#help{right:28px;bottom:10px;height:28px;font-size:12px;padding:0 10px;background:var(--panel)}
+#keys{right:28px;bottom:46px;background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:14px 18px;pointer-events:auto;z-index:6}
+#keys[hidden]{display:none}#keys h2{margin:0 0 8px;font-size:14px;font-weight:650}#keys dl{margin:0;display:grid;grid-template-columns:auto auto;gap:5px 18px;font-size:13px}#keys dt{font-weight:600}#keys dd{margin:0;color:var(--soft)}#keys .touch{display:none}
+
 #notes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #notes line{stroke:var(--ink);stroke-width:1}#notes circle{fill:var(--ink)}
 .note{position:absolute;left:0;top:0;font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap;pointer-events:none;background:var(--panel);padding:2px 6px;border-radius:2px}
@@ -65,7 +73,9 @@ body.clean #ui{opacity:0}body.clean #ui *{pointer-events:none!important}
  body[data-tab=data] .data{display:block;overflow:auto;pointer-events:auto;right:50%;padding-right:8px;font-size:12px}body[data-tab=data] .data dl{font-size:12px}body[data-tab=data] .data dt,body[data-tab=data] .data dd{padding:3px 0}
  body[data-tab=data] .draw{display:block;left:50%}
  body[data-tab=view] .views{display:flex;align-content:flex-start}.views button{height:40px;padding:0 12px;font-size:13px}
- .foot{left:12px;right:12px;bottom:8px;font-size:12px;line-height:1.25}.foot .keys{display:none}
+ .foot{left:12px;right:92px;bottom:8px;font-size:12px;line-height:1.25}
+ #help{right:12px;bottom:8px;height:30px}#keys{right:12px;left:12px;bottom:46px}#keys .desk{display:none}#keys .touch{display:block}
+ .ctl{bottom:44px}
  .note{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){#ui{transition:none}}

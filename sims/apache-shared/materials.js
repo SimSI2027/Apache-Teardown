@@ -43,7 +43,7 @@ export const matClass = (key) => (['glass', 'lens'].includes(baseOf(key)) ? 'gla
 const HEAT = {engine: 0.55, hot: 1.0, gearbox: 0.42, steel: 0.3, head: 0.12, tyre: 0.02};
 
 /** Panel lines, rivets, doors and wear, tiled 4.8 x 2.4 m. R colour, G height, B roughness; 160/128/128 is neutral. */
-function skinTexture(size) {
+function skinTexture(size, aniso = 16) {
   const W = size;
   const H = size / 2;
   const c = document.createElement('canvas');
@@ -120,7 +120,7 @@ function skinTexture(size) {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 16;
+  t.anisotropy = aniso;
   return t;
 }
 
@@ -140,7 +140,11 @@ vec4 skinTex(){
   else if (a.y >= a.x) { uv = vec2(vRest.x, vRest.z + 0.7); gx = dx.xz; gy = dy.xz; }
   else { uv = vec2(vRest.z + 0.3, -vRest.y); gx = vec2(dx.z, -dx.y); gy = vec2(dy.z, -dy.y); }
   vec2 k = vec2(1.0/4.8, 1.0/2.4);
+#ifdef LITE
+  return texture2D(uSkin, uv * k);
+#else
   return textureGrad(uSkin, uv * k, gx * k, gy * k);
+#endif
 }
 #endif
 float spot(vec3 c, vec3 r){ vec3 d = (vec3(vRest.xy, abs(vRest.z)) - c) / r; return exp(-dot(d, d)); }
@@ -148,7 +152,11 @@ float spot(vec3 c, vec3 r){ vec3 d = (vec3(vRest.xy, abs(vRest.z)) - c) / r; ret
 
 const SKIN_MAP = /* glsl */ `
   vec4 tx = skinTex();
+#ifdef LITE
+  float gr = 0.5;
+#else
   float gr = vn(vRest * vec3(1.3, 2.1, 1.7)) * 0.6 + vn(vRest * 5.0) * 0.4;
+#endif
   diffuseColor.rgb *= (0.36 + tx.r) * (0.74 + 0.52 * gr);
   diffuseColor.rgb *= mix(vec3(0.80, 0.79, 0.775), vec3(1.0), smoothstep(0.7, 1.75, vRest.y));`;
 
@@ -174,28 +182,33 @@ const THERMAL = /* glsl */ `#include <opaque_fragment>
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(v * v * 1.05), uThermal);
   }`;
 
+const WORKTAGS = new Set(['input', 'engine2', 'gears', 'mast', 'tailshaft', 'finshaft']);
 export function makeMaterials({texSize = 4096} = {}) {
-  U.uSkin.value = skinTexture(texSize);
+  U.uSkin.value = skinTexture(texSize, texSize <= 1024 ? 1 : 16);
   const cache = new Map();
-  const hook = (m, base, cls) => {
+  // only the skins that open need discard: without it the GPU can skip hidden pixels
+  const hook = (m, base, cls, key, lite = null) => {
+    const tag = key.split('|')[1]; const dis = !!tag && !WORKTAGS.has(tag);
     const skin = cls === 'skin' || cls === 'store';
-    m.userData.u = {uWork: {value: 0}, uDis: {value: 0}, uHeat: {value: HEAT[base] || 0}};
+    m.userData.u = lite ? lite.userData.u : {uWork: {value: 0}, uDis: {value: 0}, uHeat: {value: HEAT[base] || 0}};
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, m.userData.u);
       sh.vertexShader = 'varying vec3 vRest; varying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vRN = normal;');
-      let f = (skin ? '#define SKIN\n' : '') + FRAG_PARS + sh.fragmentShader;
+      let f = (skin ? '#define SKIN\n' : '') + (lite ? '#define LITE\n' : '') + (dis ? '#define DISSOLVE\n' : '') + FRAG_PARS + sh.fragmentShader;
       f = f.replace('#include <map_fragment>', /* glsl */ `
+        #ifdef DISSOLVE
         if (uDis > 0.001) { float n = vn(vRest * 9.0) * 0.6 + vn(vRest * 34.0) * 0.4; if (n < uDis * 1.04) discard; }
-        ${skin ? SKIN_MAP : 'diffuseColor.rgb *= 0.9 + 0.2 * vn(vRest * 14.0);'}
+        #endif
+        ${skin ? SKIN_MAP : lite ? '' : 'diffuseColor.rgb *= 0.9 + 0.2 * vn(vRest * 14.0);'}
         diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, uWork * 0.9);`);
-      if (skin) {
+      if (skin && !lite) {
         f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (tx.b - 0.5) * 0.5, 0.46, 1.0);');
         f = f.replace('#include <normal_fragment_maps>', SKIN_BUMP);
       }
       f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uAccent * uWork * 0.42;');
       sh.fragmentShader = f.replace('#include <opaque_fragment>', THERMAL);
     };
-    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}`;
+    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}`;
     return m;
   };
   /** key: 'steel', 'skin|boom' (a cut group) or 'steel|tail' (a work group): same look, its own switch. */
@@ -209,7 +222,7 @@ export function makeMaterials({texSize = 4096} = {}) {
       m = new THREE.MeshPhysicalMaterial({color: '#0d1226', roughness: 0.1, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.5, iridescenceIOR: 1.6, envMapIntensity: 1.3});
     } else {
       const [c, r, me, cls] = DEF[base];
-      m = hook(new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: me, envMapIntensity: 0.75}), base, cls);
+      m = hook(new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: me, envMapIntensity: 0.75}), base, cls, key);
       if (base === 'screen') { m.emissive.set('#2f9c62'); m.emissiveIntensity = 0.55; }
     }
     m.name = key;
@@ -217,8 +230,18 @@ export function makeMaterials({texSize = 4096} = {}) {
     return m;
   };
   const groups = {};
+  // the cheap twin of a material for the lowest quality steps: diffuse only, no noise, same switches (they share uniforms)
+  const lites = new Map();
+  const lite = (m) => {
+    let l = lites.get(m); if (l) return l;
+    const b = baseOf(m.name);
+    if (b === 'glass') l = new THREE.MeshBasicMaterial({color: '#59615f', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false});
+    else if (b === 'lens') l = new THREE.MeshLambertMaterial({color: '#0c1228', emissive: '#04060f'});
+    else { l = hook(new THREE.MeshLambertMaterial({color: m.color, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity}), b, DEF[b][3], m.name, m); }
+    l.name = m.name; lites.set(m, l); return l;
+  };
   return {
-    get,
+    get, lite,
     all: () => [...cache.values()],
     /** Set a uniform on every material of a group tag. */
     set(tag, u, v) {

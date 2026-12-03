@@ -93,6 +93,9 @@ const SMALL = {};
 /** Small mechanism parts per family (the checklist's level 2). */
 export const smallCount = () => SMALL;
 
+/** low: built coarser, for machines that draw without a graphics chip. Set before the aircraft is built. */
+export const GEO = {low: false};
+
 export class Part {
   constructor(name) { this.name = name; this.items = new Map(); this.side = 1; }
   n(family, k = 1) { SMALL[family] = (SMALL[family] || 0) + k; return this; }
@@ -111,6 +114,8 @@ export class Part {
       a.nor.push(q[i], q[i + 1], q[i + 2] * mz);
     }
     const flip = mz < 0 !== (m ? m.determinant() < 0 : false);
+    const i0 = a.idx.length; let lo = [1e9, 1e9, 1e9]; let hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < p.length; i += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[i + c]); hi[c] = Math.max(hi[c], p[i + c]); }
     const ix = g.index ? g.index.array : null;
     const n = ix ? ix.length : p.length / 3;
     for (let i = 0; i < n; i += 3) {
@@ -118,14 +123,18 @@ export class Part {
       if (flip) a.idx.push(base + i0, base + i2, base + i1);
       else a.idx.push(base + i0, base + i1, base + i2);
     }
+    // how big this piece is and which triangles it owns, so weak GPUs can leave the smallest out (bake sorts by size)
+    (a.pieces ??= []).push([Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), i0, a.idx.length - i0]);
     return this;
   }
   at(x, y, z, rx = 0, ry = 0, rz = 0) { return new M4().compose(V(x, y, z), new Q().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)); }
   box(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), mat, this.at(x, y, z, rx, ry, rz)); }
   /** Box with rounded edges. */
-  rbox(mat, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w * 0.49, h * 0.49, d * 0.49)), mat, this.at(x, y, z, rx, ry, rz)); }
+  rbox(mat, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(GEO.low && (r < 0.04 || Math.max(w, h, d) < 0.5) ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, GEO.low ? 1 : 2, Math.min(r, w * 0.49, h * 0.49, d * 0.49)), mat, this.at(x, y, z, rx, ry, rz)); }
   /** Cylinder or cone between two points. */
-  cyl(mat, a, b, r0, r1 = r0, seg = 16, open = false) {
+  cyl(mat, a, b, r0, r1 = r0, sides = 16, open = false) {
+    if (GEO.low && Math.max(r0, r1) < 0.009) return this;
+    const seg = GEO.low ? Math.max(5, Math.round(sides * 0.5)) : sides;
     const d = b.clone().sub(a);
     const m = new M4().compose(a.clone().add(b).multiplyScalar(0.5), new Q().setFromUnitVectors(UP, d.clone().normalize()), V(1, 1, 1));
     return this.add(new THREE.CylinderGeometry(r1, r0, d.length(), seg, 1, open), mat, m);
@@ -133,19 +142,22 @@ export class Part {
   /** Smooth hose through points. */
   tube(mat, pts, r, seg = 0, rad = 6) {
     const c = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), false, 'centripetal');
-    return this.add(new THREE.TubeGeometry(c, seg || pts.length * 5, r, rad, false), mat);
+    return this.add(new THREE.TubeGeometry(c, GEO.low ? Math.max(3, Math.round((seg || pts.length * 5) * 0.4)) : seg || pts.length * 5, r, GEO.low ? 4 : rad, false), mat);
   }
   /** Revolved profile [[along, radius], ...] from `o` in direction `dir`. */
-  lathe(mat, prof, o, dir, seg = 32) {
+  lathe(mat, prof, o, dir, sides = 32) {
+    const seg = GEO.low ? Math.max(8, Math.round(sides * 0.5)) : sides;
     const g = new THREE.LatheGeometry(prof.map(([t, r]) => new THREE.Vector2(Math.max(r, 1e-4), t)), seg);
     return this.add(crease(g, 0.6), mat, new M4().compose(o, new Q().setFromUnitVectors(UP, dir.clone().normalize()), V(1, 1, 1)));
   }
-  torus(mat, R, r, o, dir, seg = 32, rs = 8, arc = Math.PI * 2) {
+  torus(mat, R, r, o, dir, sides = 32, ribs = 8, arc = Math.PI * 2) {
+    const seg = GEO.low ? Math.max(8, Math.round(sides * 0.5)) : sides; const rs = GEO.low ? 4 : ribs;
     return this.add(new THREE.TorusGeometry(R, r, rs, seg, arc), mat, new M4().compose(o, new Q().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()), V(1, 1, 1)));
   }
-  ball(mat, r, x, y, z, seg = 12) { return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), mat, this.at(x, y, z)); }
+  ball(mat, r, x, y, z, sides = 12) { const seg = GEO.low ? Math.max(5, Math.round(sides * 0.5)) : sides; return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), mat, this.at(x, y, z)); }
   /** Ring of hex bolts facing `dir`. */
   bolts(mat, o, dir, R, n, r = 0.008, h = 0.012, a0 = 0) {
+    if (GEO.low) return this;
     const q = new Q().setFromUnitVectors(UP, dir.clone().normalize());
     const g = new THREE.CylinderGeometry(r, r, h, 6);
     for (let i = 0; i < n; i++) {
@@ -326,9 +338,11 @@ export function bake(part, mats) {
   g.name = part.name;
   for (const [key, a] of part.items) {
     const big = a.pos.length / 3 > 65535;
-    const geo = geoOf(a.pos, a.nor, new THREE.BufferAttribute(big ? new Uint32Array(a.idx) : new Uint16Array(a.idx), 1));
+    const ps = (a.pieces || []).slice().sort((x, y) => y[0] - x[0]);
+    const idx = []; const lod = []; for (const [r, s, n] of ps) { for (let i = s; i < s + n; i++) idx.push(a.idx[i]); lod.push([r, idx.length]); }
+    const geo = geoOf(a.pos, a.nor, new THREE.BufferAttribute(big ? new Uint32Array(idx) : new Uint16Array(idx), 1));
     const m = new THREE.Mesh(geo, mats(key));
-    m.userData.key = key;
+    m.userData.key = key; m.userData.lod = lod;
     m.castShadow = m.receiveShadow = true;
     g.add(m);
   }

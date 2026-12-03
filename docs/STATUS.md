@@ -36,8 +36,26 @@
 - Each opening is now its own part that truly goes away, where it used to be painted see-through but still drawn. The test hides whole parts only, so before this change it did not count such openings. The split alone changes no score (0.1706 on the old shapes, both ways).
 - Nothing in the test changed except one line in the lab page: a new part-by-part view I used to find what was covered.
 - Final checklist, one pass over `review/round4/stack_view.jpg`: 1 yes, 2 yes on the new front photo (0.910; the old AH-64A drawing scores 0.747), 3 yes, 4 yes, 5 yes, 6 yes, 7 yes, **8 partial** (the photo's skin is more weathered), 9 yes, 10 yes, 11 yes, 12 yes on its own bar (0.18).
-- Line 1's camera is now the photo's: 27 degrees off the nose, on its wheels, aircraft 66% of the frame. The photo is not a true projection (the starboard wheel and hub miss by 145 and 205 px), so the yaw comes from a best fit.
-- Rebuilt from close-up photos: the sensor turret windows and arms, the pilot's sensor box, rotor head ribs, de-ice cables, flush blade bolts, 30 small exterior fittings a side.
+- Line 1's camera is now the photo's: 27 degrees off the nose, on its wheels, aircraft 63% of the frame. The photo is not a true projection (the starboard wheel and hub miss by 145 and 205 px), so the yaw comes from a best fit.
+- Rebuilt from close-up photos: the sensor turret windows and arms, the pilot's sensor box, rotor head ribs, de-ice cables, flush blade bolts, 24 small exterior fittings a side.
+
+### Phase 3, weak GPUs: done. At least 27 fps at the lowest step, also with no graphics chip
+fps while the tour runs (`node sims/tests/weak.mjs soft` or `low`). "Software" is SwiftShader, no GPU at all. "Integrated" is this PC's AMD Radeon graphics, picked with a low-power flag. Before: 2 to 3 fps in software at 1600x900 on every step, and the steps came too late.
+
+| Quality step | Software 1600x900 | Software 390x844 | Integrated 1600x900 | Integrated 390x844 |
+|---|---|---|---|---|
+| 0 | 1.5 | 2.3 | 24 | 30 |
+| 1 | 2.4 | 5.6 | 32 | 48 |
+| 2 | 2.5 | 6.8 | 38 | 53 |
+| 3 (new) | 10 | 28 | 55 | 56 |
+| **4 (new)** | **27** | **34** | **57** | **58** |
+| automatic, ended on | step 4, 29 fps | step 4, 37 fps | step 2, 42 fps | step 1, 46 fps |
+
+- In software every subsystem's close-up holds 24.5 to 37 fps at step 4 (measured one by one).
+- New on the lower steps: plain diffuse shaders, small pieces left out by size, a shadow redrawn every few frames, and on the last step the resolution gives way a little when it must. They look almost the same as the full quality.
+- The page recognises a software renderer and starts on the last step, with a coarser set of small parts. Slow machines are judged on real time now; the old clock was capped, so very slow frames barely counted.
+- Only the skins that open carry the see-through code now, which lets every GPU skip hidden pixels.
+- Load: 1.3 s to the first frame, with a loading screen and a bar that follows the shader programs. One 0.8 s block remains while the aircraft is built, behind that screen.
 
 ## Merged run (2026-12-02), finished
 

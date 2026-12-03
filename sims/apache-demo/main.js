@@ -36,25 +36,53 @@ app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"
   <label><span>Explode <em id="v-x"></em></span><input id="explode" type="range" min="0" max="1" step="0.001" value="0" aria-label="Explode"></label>
   <div class="tog"><button id="xray" aria-pressed="false">X-ray</button><button id="thermal" aria-pressed="false">Thermal</button></div></div>
  <div class="tabs" role="group" aria-label="Panels"><button data-tab="parts">Parts</button><button data-tab="run">Run</button><button data-tab="view">Views</button><button data-tab="data">Data</button></div>
- <div class="foot"><span>Unofficial study model, not affiliated with any manufacturer or the US Army.</span><span class="keys">Drag to orbit. Scroll to zoom. H hides the panels.</span></div>
+ <div class="foot"><span>Unofficial study model, not affiliated with any manufacturer or the US Army.</span></div>
+ <button id="help" aria-expanded="false" aria-controls="keys">Controls</button>
+ <div id="keys" hidden><h2>Controls</h2><dl>
+  <dt class="desk">Drag</dt><dd class="desk">orbit</dd><dt class="desk">Scroll</dt><dd class="desk">zoom</dd><dt class="desk">H</dt><dd class="desk">hide the panels</dd><dt class="desk">Esc</dt><dd class="desk">close this</dd>
+  <dt class="touch">Drag</dt><dd class="touch">orbit</dd><dt class="touch">Pinch</dt><dd class="touch">zoom</dd>
+  <dt>Parts</dt><dd>open one, then show it alone</dd><dt>Views</dt><dd>move the camera</dd><dt class="desk">Sliders</dt><dd class="desk">rotor, then collective, or explode</dd><dt class="touch">Run</dt><dd class="touch">start-up, rotor, explode, x-ray</dd></dl></div>
 </div>
 <div id="ring"></div><svg id="cur" viewBox="0 0 26 26"><path d="M4 2l17 10-8 1.6-4 7.4z" fill="#1b1e1c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 
 const canvas = $('#gl');
+// the loading screen: a real bar, filled by what is done (build the aircraft, then every shader program as it links)
+const load = document.createElement('div'); load.id = 'load'; load.setAttribute('role', 'status');
+load.innerHTML = '<b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span></span>';
+document.body.append(load);
+const step = (k, t) => { load.querySelector('i').style.transform = `scaleX(${k})`; if (t) load.querySelector('span').textContent = t; };
+const paint = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); });
+step(0.08, 'Building the aircraft'); await paint();
 const light = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
-const st = createStage({canvas, texSize: light ? 2048 : 4096, samples: light ? 2 : 4});
+// a machine without a graphics chip draws in software: start on the lowest step instead of finding out slowly
+const gpuName = (() => { try { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return String(g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''); } catch { return ''; } })();
+const soft = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gpuName);
+const st = createStage({canvas, texSize: soft || Q.get('tier') === '4' ? 1024 : light ? 2048 : 4096, samples: soft ? 0 : light ? 2 : 4, low: soft || Q.get('tier') === '4'});
 
 // ------------------------------------------------------------ quality steps
-const TIERS = [{samples: 4, ao: true, shadow: 4096, pr: 2, every: 1}, {samples: 4, ao: false, shadow: 2048, pr: 1.25, every: 2}, {samples: 2, ao: false, shadow: 1024, pr: 1, every: 2}];
-let tier = Q.has('tier') ? Number(Q.get('tier')) : light ? 1 : 0;
+// pr: pixel ratio. panels / shade: redrawn every n-th frame. lite: plain diffuse shaders. detail: pieces smaller than this (m) are left out.
+const TIERS = [
+  {samples: 4, ao: true, shadow: 4096, pr: 2, every: 1, shade: 1, lite: false, detail: 0, shadeBig: 0},
+  {samples: 4, ao: false, shadow: 2048, pr: 1.25, every: 2, shade: 1, lite: false, detail: 0, shadeBig: 0},
+  {samples: 2, ao: false, shadow: 1024, pr: 1, every: 2, shade: 2, lite: false, detail: 0.03, shadeBig: 0.12},
+  {samples: 0, ao: false, shadow: 1024, pr: 0.8, every: 3, shade: 3, lite: true, detail: 0.07, shadeBig: 0.3},
+  {samples: 0, ao: false, shadow: 512, pr: 0.5, every: 4, shade: 6, lite: true, detail: 0.16, shadeBig: 0.6},
+];
+let tier = Q.has('tier') ? Math.min(TIERS.length - 1, Number(Q.get('tier')) || 0) : soft ? TIERS.length - 1 : light ? 1 : 0;
 const lockTier = Q.has('tier');
 const size = {w: 0, h: 0, phone: false};
+let dyn = 1; // on the last step the resolution itself gives way, between 0.6 and 1 of that step's pixel ratio
 const fit = () => {
   size.w = innerWidth; size.h = innerHeight; size.phone = innerWidth <= 760;
-  st.resize(size.w, size.h, Math.min(devicePixelRatio || 1, TIERS[tier].pr));
+  st.resize(size.w, size.h, Math.min(devicePixelRatio || 1, (size.phone ? Math.max(1, TIERS[tier].pr) : TIERS[tier].pr) * (tier === TIERS.length - 1 ? dyn : 1)));
 };
-const applyTier = () => { const {samples, ao, shadow} = TIERS[tier]; st.setQuality({samples, ao, shadow}); fit(); };
-applyTier();
+const applyTier = async () => {
+  const want = tier; const t = TIERS[want];
+  if (t.lite && !warmed) { warmed = true; await st.warmLite().catch(() => {}); if (tier !== want) return; }
+  st.setQuality({samples: t.samples, ao: t.ao, shadow: t.shadow, every: t.shade, lite: t.lite, detail: t.detail, shadeDetail: t.shadeBig}); fit();
+};
+let warmed = false;
+const ready = applyTier();
 addEventListener('resize', fit);
 
 // ------------------------------------------------------------ state
@@ -229,7 +257,10 @@ app.addEventListener('click', (e) => {
 $('#tour').addEventListener('click', (e) => e.stopPropagation(), true);
 $('#s').addEventListener('input', (e) => { takeOver(); act.s(Number(e.target.value)); });
 $('#explode').addEventListener('input', (e) => { takeOver(); act.explode(Number(e.target.value)); });
-addEventListener('keydown', (e) => { takeOver(); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
+const keys = (on) => { $('#keys').hidden = !on; $('#help').setAttribute('aria-expanded', on); };
+$('#help').addEventListener('click', () => { takeOver(); keys($('#keys').hidden); });
+canvas.addEventListener('pointerdown', () => keys(false));
+addEventListener('keydown', (e) => { takeOver(); if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
 canvas.addEventListener('pointermove', (e) => {
@@ -245,7 +276,16 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); takeOver(); off.k 
 const INTRO = 5.2;
 const cam = {t: [...VIEWS.hero.t], az: 37, el: 3, d: 15.5, fov: 34, vel: {}};
 const smooth = (o, k, to, dt, time) => { const w = 2 / time; const x = w * dt; const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x); const c = o[k] - to; const v = cam.vel; const id = k + (o === cam ? '' : 't'); const tmp = ((v[id] || 0) + w * c) * dt; v[id] = ((v[id] || 0) - w * tmp) * e; o[k] = to + (c + tmp) * e; };
+// opening and closing: from rest to rest, whatever the frame rate (a plain approach would start with a jump)
+const vels = new Map();
+const glide = (o, k, to, dt, time) => {
+  const id = `${k}`; const key = o === val ? `v:${id}` : `o:${id}`;
+  let v = vels.get(key) || 0; const w = 2 / (time * 0.5); const x = w * dt; const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x); const c = o[k] - to; const tmp = (v + w * c) * dt;
+  v = (v - w * tmp) * e; o[k] = to + (c + tmp) * e;
+  if (Math.abs(o[k] - to) < 0.0008 && Math.abs(v) < 0.004) { o[k] = to; v = 0; } vels.set(key, v);
+};
 const perf = {n: 0, sum: 0, slow: 0, age: 0, fps: 0};
+const FLOOR = [45, 40, 32, 26]; // step down when the real frame rate stays under this
 let last = performance.now(); let frames = 0; let tourDue = INTRO + 0.6;
 const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 const panels = (m) => {
@@ -259,11 +299,20 @@ const panels = (m) => {
   schematic(m);
 };
 const frame = (now) => {
-  const dt = clamp((now - last) / 1000, 0, 0.1); last = now; T += dt; frames++;
-  perf.age += dt; perf.sum += dt; perf.n++;
+  // real time for the frame counter, capped time for the motion, so a stall never makes the picture jump
+  const raw = (now - last) / 1000; const dt = clamp(raw, 0, 0.1); last = now; T += dt; frames++;
+  if (document.hidden || raw > 3) { perf.sum = perf.n = perf.slow = 0; } else { perf.age += raw; perf.sum += raw; perf.n++; }
   if (perf.sum >= 0.5) {
     perf.fps = perf.n / perf.sum;
-    if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1) { perf.slow = perf.fps < 45 ? perf.slow + 1 : 0; if (perf.slow >= 3) { tier++; applyTier(); perf.age = perf.slow = 0; } }
+    if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1) {
+      perf.slow = perf.fps < FLOOR[tier] ? perf.slow + 1 : 0;
+      // far below the mark: skip a step, or the lowest comes too late
+      if (perf.slow >= (perf.fps < 15 ? 2 : 3)) { tier = Math.min(TIERS.length - 1, tier + (perf.fps < 18 ? 2 : 1)); applyTier(); perf.age = perf.slow = 0; }
+    }
+    if (tier === TIERS.length - 1 && perf.age > 1 && T > 1) {
+      const was = dyn; if (perf.fps < 25) dyn = Math.max(0.6, dyn * 0.88); else if (perf.fps > 38) dyn = Math.min(1, dyn * 1.08);
+      if (Math.abs(dyn - was) > 0.005) fit();
+    }
     perf.sum = perf.n = 0;
   }
   if (tourDue && T > tourDue) { tourDue = 0; if (!lastInput) startTour(); }
@@ -272,8 +321,8 @@ const frame = (now) => {
 
   const m = state(s);
   const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
-  near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); near(val, 'explode', explodeTo, 0.18);
-  for (const k in val.open) near(val.open, k, sys === k ? 1 : 0, sys === k ? 0.45 : 0.22);
+  near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); glide(val, 'explode', explodeTo, dt, 0.55);
+  for (const k in val.open) glide(val.open, k, sys === k ? 1 : 0, dt, sys === k ? 1.05 : 0.6);
   explode = val.explode;
   const want = sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
   for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
@@ -303,10 +352,19 @@ const frame = (now) => {
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;
   const rk = (T - (AP.ring ?? -9)) / 0.5; ring.style.opacity = rk < 1 ? 1 - rk : 0; ring.style.scale = String(0.4 + Math.min(1, rk) * 0.8);
-  if (!window.SIM_SHOWN) { window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); }
+  if (!window.SIM_SHOWN) { step(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700); window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); }
   requestAnimationFrame(frame);
 };
 document.body.dataset.tab = 'parts';
 tourLabel(); sync();
-warmComposer(st.renderer, st.composer, st.scene, st.camera).then(() => { last = performance.now(); requestAnimationFrame(frame); });
+step(0.45, 'Warming the shaders'); await paint();
+await ready;
+{
+  let done = false; const warming = warmComposer(st.renderer, st.composer, st.scene, st.camera).catch(() => {}).then(() => { done = true; });
+  const programs = () => st.renderer.info.programs || [];
+  // the programs finish one by one: the bar follows them
+  while (!done) { const p = programs(); const n = p.filter((q) => q.isReady?.() ?? true).length; step(0.45 + 0.5 * (p.length ? n / p.length : 0)); await Promise.race([warming, new Promise((r) => setTimeout(r, 60))]); }
+  step(0.97);
+}
+last = performance.now(); requestAnimationFrame(frame);
 window.LIVE = {st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }};

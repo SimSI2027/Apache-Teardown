@@ -5,18 +5,21 @@ import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {Pass} from 'three/addons/postprocessing/Pass.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {warmUp} from '../kit/warm.js';
 import {buildAircraft} from './aircraft.js';
+import {GEO} from './geo.js';
 
 const V3 = THREE.Vector3;
 export const PAPER = new THREE.Color('#f1f2f0');
 const NIGHT = new THREE.Color('#0b0d0e');
 
-export function createStage({canvas, texSize = 4096, samples = 4}) {
+export function createStage({canvas, texSize = 4096, samples = 4, low = false}) {
+  GEO.low = low;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.debug.checkShaderErrors = false;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   scene.background = PAPER.clone();
@@ -95,7 +98,7 @@ export function createStage({canvas, texSize = 4096, samples = 4}) {
     camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   const bg = new THREE.Color();
-  let shadowOn = true;
+  let tick = 0; let shadowEvery = 1; const fill = new THREE.AmbientLight('#eef2f4', 0); scene.add(fill);
   const c = new V3();
   // cam: {t: [x, y, z] in aircraft metres, az, el (degrees; az 0 looks at the nose, 90 at the port side), d, fov, sx, sy, follow 0..1}
   const frame = (view, cam) => {
@@ -124,16 +127,22 @@ export function createStage({canvas, texSize = 4096, samples = 4}) {
     sun.position.copy(sun.target.position).addScaledVector(SUN, 28);
     sun.target.updateMatrixWorld();
     gtao.enabled = ao && th < 0.5 && (view.xray || 0) < 0.02 && !view.solo;
-    renderer.shadowMap.needsUpdate = shadowOn;
+    renderer.shadowMap.needsUpdate = tick++ % shadowEvery === 0;
     composer.render();
   };
-  let ao = true;
+  let ao = true; let isLite = false;
   const pv = new V3();
   const project = (p) => { pv.copy(p).project(camera); return pv.z > 1 ? null : [(pv.x * 0.5 + 0.5) * size.w, (-pv.y * 0.5 + 0.5) * size.h]; };
-  const setQuality = ({samples: n, ao: a, shadow}) => {
+  const setQuality = ({samples: n, ao: a, shadow, every: se, lite, detail, shadeDetail}) => {
+    if (shadeDetail !== undefined) craft.setShadowDetail(shadeDetail);
+    if (se !== undefined) shadowEvery = se;
+    if (lite !== undefined && lite !== isLite) { isLite = lite; craft.setLite(lite, !lite); fill.intensity = lite ? 0.95 : 0; renderer.setOpaqueSort(lite ? (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z : null); }
+    if (detail !== undefined) craft.setDetail(detail);
     if (n !== undefined) for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); }
     if (a !== undefined) ao = a;
     if (shadow !== undefined && sun.shadow.mapSize.x !== shadow) { sun.shadow.mapSize.set(shadow, shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   };
-  return {renderer, scene, camera, composer, craft, sun, floor, shade, gtao, size, resize, frame, project, setQuality, floorMat};
+  // compile the cheap shaders before switching to them, so the step down never freezes the page
+  const warmLite = () => warmUp(renderer, camera, [{materials: [...new Set(craft.meshes.map((m) => craft.mats.lite(m.userData.full ?? m.userData.solid)))], target: composer.renderTarget1, lights: scene}]);
+  return {warmLite, renderer, scene, camera, composer, craft, sun, floor, shade, gtao, size, resize, frame, project, setQuality, floorMat};
 }

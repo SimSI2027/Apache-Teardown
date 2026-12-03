@@ -120,7 +120,7 @@ export function buildAircraft(opts = {}) {
       const d = n.cut ? cutState[n.cut] || 0 : 0;
       n.g.visible = d < 0.985 && !(solo?.hide && !inSys(solo.sys, n.name));
       const cast = d < 0.4;
-      if (n.cast !== cast) { n.cast = cast; for (const m of n.g.children) m.castShadow = cast && !['glass', 'blade'].includes(m.userData.cls); }
+      if (n.cast !== cast) { n.cast = cast; for (const m of n.g.children) m.castShadow = cast && !m.userData.noShadow && !['glass', 'blade'].includes(m.userData.cls); }
     }
     // x-ray: everything but the drivetrain turns to a thin ghost
     const sk = solo && !solo.hide ? solo.sys : '';
@@ -131,7 +131,7 @@ export function buildAircraft(opts = {}) {
         const keep = sk ? inSys(sk, m.parent.name) : m.userData.drive;
         m.material = xr && !keep ? ghost : m.userData.solid;
         m.renderOrder = xr && !keep ? 8 : m.userData.cls === 'glass' ? 5 : 0;
-        m.receiveShadow = true;
+        m.receiveShadow = selfShadow;
       }
     }
     ghost.uniforms.uA.value = Math.max(v.xray || 0, sk ? 0.8 : 0);
@@ -145,7 +145,13 @@ export function buildAircraft(opts = {}) {
   const tris = meshes.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count : 0) / 3, 0);
   /** A named part's point in world space, for labels and cameras. */
   const anchor = (name, p, out = V()) => { const n = byName[name] || nodes.find((q) => q.name && q.name.startsWith(name)); if (!n) return null; root.updateMatrixWorld(); return out.set(...p).applyMatrix4(n.g.matrixWorld); };
-  return {root, nodes, byName, meshes, mats, pose, anchor, ghost, stats: {tris, meshes: meshes.length, nodes: nodes.length, small: smallCount()}};
+  /** Weak GPUs: leave out pieces smaller than `size` metres, and use the cheap shaders. */
+  const setDetail = (size) => { for (const m of meshes) { const lod = m.userData.lod; let n = 0; for (const [r, c] of lod) { if (r < size) break; n = c; } m.userData.drawN = size > 0 ? n : Infinity; m.geometry.setDrawRange(0, m.userData.drawN); m.userData.empty = size > 0 && n === 0; } };
+  // the shadow only needs the big pieces on weak GPUs
+  const setShadowDetail = (size) => { for (const m of meshes) { const lod = m.userData.lod; let n = 0; for (const [r, c] of lod) { if (r < size) break; n = c; } m.userData.noShadow = size > 0 && n === 0; m.userData.shadowN = size > 0 ? n : 0; m.onBeforeShadow = size > 0 ? () => { m.geometry.setDrawRange(0, n); } : () => {}; m.onAfterShadow = size > 0 ? () => { m.geometry.setDrawRange(0, m.userData.drawN ?? Infinity); } : () => {}; } for (const n of nodes) n.cast = undefined; };
+  let selfShadow = true;
+  const setLite = (on, shadows = true) => { selfShadow = shadows; for (const m of meshes) { m.userData.full ??= m.userData.solid; const want = on ? mats.lite(m.userData.full) : m.userData.full; m.userData.solid = want; } last.key = ''; };
+  return {root, nodes, byName, meshes, mats, pose, anchor, ghost, setDetail, setShadowDetail, setLite, stats: {tris, meshes: meshes.length, nodes: nodes.length, small: smallCount()}};
 }
 
 export const restView = (m, extra = {}) => ({m, ph: {rotor: 0.5, tail: 0.3, tailShaft: 0, input: 0, engine: 0, core: 0}, open: {}, explode: 0, cut: 0, xray: 0, thermal: 0, work: {}, slew: {az: 0, el: 0}, ...extra});

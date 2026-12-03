@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Controls check</title>
+<style>
+:root{--ink:#1b1e1c;--soft:#5b615d;--line:#cfd2cd;--paper:#f1f2f0;--hot:#c83c06}
+body{margin:0;min-height:100vh;box-sizing:border-box;padding:7vh 8vw;background:var(--paper);color:var(--ink);font:20px/1.45 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#n{color:var(--soft)}h1{font-size:54px;line-height:1.12;font-weight:650;letter-spacing:-.02em;margin:14px 0 18px;max-width:20ch}p{margin:0 0 30px;max-width:56ch;color:var(--soft);font-size:24px}
+#b{height:16px;background:var(--line);max-width:900px;margin:0 0 14px}#b i{display:block;height:100%;width:0;background:var(--hot)}#s{min-height:32px;font-weight:600}.ok #s{color:var(--hot)}
+button{font:inherit;font-weight:600;margin-top:34px;background:none;color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;height:48px;padding:0 22px;cursor:pointer}
+</style>
+<div id="n"></div><h1 id="h"></h1><p id="d"></p><div id="b"><i></i></div><div id="s"></div><button id="k">Skip this one</button>
+<script>
+// One control at a time. Everything the devices report goes into PROBE.log with the step it belongs to; nothing leaves this page.
+const PED='b679',THR='0404';
+const STEPS=[
+ {k:'wake',h:'Press any button on the stick',d:'This wakes the devices up.',btn:1,any:1,dev:'0402'},
+ {k:'pedwake',h:'Push both pedals through their full travel, once',d:'Right pedal forward, left pedal forward, then let them centre.',dev:PED,ax:2,wake:1},
+ {k:'pedR',h:'Push the RIGHT pedal fully forward. Hold it.',d:'As if you turn the nose right. Hold until the bar is full.',dev:PED,ax:2},
+ {k:'pedL',h:'Push the LEFT pedal fully forward. Hold it.',d:'As if you turn the nose left. Hold until the bar is full.',dev:PED,ax:2},
+ {k:'toeR',h:'RIGHT toe brake: tip the top of the right pedal down. Hold it.',d:'Press with your toes as far as it goes. Try not to slide the pedal.',dev:PED,not:2},
+ {k:'toeL',h:'LEFT toe brake: tip the top of the left pedal down. Hold it.',d:'Press with your toes as far as it goes.',dev:PED,not:2},
+ {k:'ltb',h:'Press and let go: the push button on the LEFT throttle lever (LTB)',d:'The one that springs back. Not the sliding switch by your little finger. It will start the engines.',dev:THR,btn:1,not:[12,13]},
+];
+const ONLY=new URLSearchParams(location.search).get('only');if(ONLY)for(let n=STEPS.length;n--;)if(!ONLY.split(',').includes(STEPS[n].k))STEPS.splice(n,1);
+const PROBE={done:false,log:[],devs:{},res:{}};const $=(i)=>document.getElementById(i);let i=-1,t0=0,base=null,hold=0,ok=0,need=0,q=[],lo=9,hi=-9,prev={};
+const pads=()=>[...navigator.getGamepads()].filter((p)=>p&&p.connected&&p.axes.length);
+const med=(a)=>[...a].sort((x,y)=>x-y)[a.length>>1];
+function next(r){if(i>=0)PROBE.res[STEPS[i].k]=r;i++;t0=performance.now();base=null;hold=ok=0;q=[];lo=9;hi=-9;document.body.className='';
+ if(i>=STEPS.length){$('n').textContent='';$('h').textContent='Done. Thank you.';$('d').textContent='This window closes by itself.';$('b').style.display=$('k').style.display='none';$('s').textContent='';PROBE.done=true;return}
+ const s=STEPS[i];$('n').textContent=`${i+1} of ${STEPS.length}`;$('h').textContent=s.h;$('d').textContent=s.d;$('s').textContent='';$('b').firstChild.style.width=0}
+let last=performance.now();
+function tick(){const now=performance.now(),dt=now-last;last=now;const s=STEPS[i];
+ for(const p of pads()){PROBE.devs[p.index]={id:p.id,axes:p.axes.length,buttons:p.buttons.length};const a=p.axes.map((v)=>+v.toFixed(4)),b=p.buttons.flatMap((x,n)=>x.pressed?[n]:[]);const j=JSON.stringify([a,b]);if(prev[p.index]?.j!==j)PROBE.log.push([Math.round(now),s?s.k:'end',p.index,a,b]);
+  const was=prev[p.index]?.b;const hit=was?b.filter((n)=>!was.includes(n)):(s&&s.any?b:[]);prev[p.index]={j,b};
+  if(!s||ok)continue;
+  if(s.btn){const h0=hit.filter((n)=>!(s.not||[]).includes(n));if(p.id.includes(s.dev)){if(h0.length){q=[h0[0],now];$('s').textContent='Now let go.'}else if(q.length&&!b.includes(q[0]))done({dev:p.id,button:q[0],ms:Math.round(now-q[1])})}continue}
+  if(!p.id.includes(s.dev))continue;
+  if(s.wake){const v=p.axes[s.ax];lo=Math.min(lo,v);hi=Math.max(hi,v);$('b').firstChild.style.width=Math.min(100,(hi-lo)*50)+'%';if(hi-lo>1.5&&Math.abs(v)<.2){hold+=dt;if(hold>900)done({lo,hi})}else hold=0;continue}
+  q.push([now,[...p.axes]]);while(q[0][0]<now-400)q.shift();if(!base){if(now-t0>700)base=p.axes.map((_,n)=>med(q.map((x)=>x[1][n])));continue}
+  const m=p.axes.map((_,n)=>med(q.map((x)=>x[1][n])));let best=-1;m.forEach((v,n)=>{if(n===s.not||(s.ax!==undefined&&n!==s.ax))return;if(Math.abs(v-base[n])>.35&&(best<0||Math.abs(v-base[n])>Math.abs(m[best]-base[best])))best=n});
+  hold=best>=0?hold+dt:0;$('b').firstChild.style.width=Math.min(100,hold/15)+'%';if(hold>1500)done({axis:best,rest:base[best],held:m[best],all:m});}
+ if(s&&!ok&&now-t0>(s.any?540000:50000))next({missed:true});
+ if(ok&&now-ok>need)next(PROBE.res[s.k]);requestAnimationFrame(tick)}
+function done(r){ok=performance.now();need=STEPS[i].btn?900:2400;PROBE.res[STEPS[i].k]=r;document.body.className='ok';$('b').firstChild.style.width='100%';$('s').textContent=STEPS[i].btn?'Got it.':'Got it. Let go now.'}
+$('k').onclick=()=>{$('k').blur();next({skipped:true})};next();tick();
+</script>

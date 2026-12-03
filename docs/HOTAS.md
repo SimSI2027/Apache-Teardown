@@ -29,7 +29,7 @@ Renderer: `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps
 | Throttle lever, right | throttle 2 | 1.00 (back) to -1.00 (forward) | 1.00 | none |
 | Throttle lever, left | throttle 5 | same, locked to the right one | 1.00 | none |
 | Pedals | pedals 2 | -1.00 to 1.00 | -0.02 | 0.005 |
-| Right, left toe brake | pedals 0, 1 | **did not move** | 1.00 | none |
+| Right, left toe brake | pedals 0, 1 | did not move in this probe, see section 2b | 1.00 | none |
 | Hats | stick 9, throttle 9 | not pressed | 3.286 | |
 
 What the probe showed that a layout sheet does not:
@@ -37,10 +37,22 @@ What the probe showed that a layout sheet does not:
 - The throttle reports 0 on every axis in its first reading, which would be a collective of 50%. So: an axis counts only after it has reported something else.
 - 9 of the throttle's switches are already on when the page opens (6, 13, 15, 16, 19, 21, 23, 24, 26). So: only a new press counts.
 
-Not from the probe:
-- Toe brakes: no movement arrived. Layout from Thrustmaster's TARGET files (X right, Y left); pressed is taken to be -1, as TFRP owners report. **Unverified on ED's pedals.**
-- No button was pressed either. Button numbers are from Thrustmaster's TARGET files (`defines.tmh`); the 9 switches above match them.
-- Forward on the stick is taken to be -1, the normal joystick direction. Each control has an Invert button.
+## 2b. Guided check with ED, 2026-12-03
+
+One control at a time, each held until it was recorded (`node sims/tools/guided.mjs`). Renderer: `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`.
+
+| Control | Reported | At rest | Fully pressed | Default was | Now |
+|---|---|---|---|---|---|
+| Right pedal forward | pedals axis 2 | 0.03 | 1.00 | right turn | right turn, confirmed |
+| Left pedal forward | pedals axis 2 | 0.02 | -0.98 | left turn | left turn, confirmed |
+| Right toe brake | pedals axis 0 | 1.00 | -1.00 | right wheel brake, pressed = -1 | confirmed |
+| Left toe brake | pedals axis 1 | 1.00 | -1.00 | left wheel brake, pressed = -1 | confirmed |
+| LTB, left throttle lever | throttle button 14 (15 counted from 1) | off | on while held | engines on or off | confirmed |
+
+- **No default had to change.** The toe brakes move the pedal axis by less than 0.09, inside what the dead zone and smoothing take out.
+- The first answer for LTB was the pinky switch (13 off, 12 on), because the instruction was unclear. Asked again as "the button that springs back", it was 14.
+- LTB is the only throttle button the page uses. The Warthog stick keeps its mapping: ED flew v1.4 with it and it feels fine.
+- Other models (T.16000M, TWCS, Pendular Rudder, F/A-18 grip) are still untested layouts from Thrustmaster's files.
 
 ## 3. Feel
 

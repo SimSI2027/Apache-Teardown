@@ -33,6 +33,7 @@ export const F = {
   engineMax: 2 * 1800 * HP, engineLag: 0.45, startTorque: 25500, // W [GE]; s approx.; N m, simulation pacing
   cgH: 1.6, strut: 0.13, hubH: 3.73, // m: approx.; front photo; SPEC section 1
   wheels: [[1.09, 1.015], [1.09, -1.015], [-9.5, 0]], // m ahead and to the right of the centre of gravity: wheelbase and track [VP-A]
+  ngIdle: 0.63, ngStart: 1.9, ngUp: 0.5, ngDown: 5.5, // engine core speed: idle share, and lags in s for starting, spooling up and running down, approx.
   trim: 4, // % of collective that Assist may add to or take from a real lever, invented
   roll: 0.02, grip: 0.7, // wheels: rolling drag and brake or sideways grip, as shares of the load, approx.
   hardLanding: 2.4, // m/s of sink at touchdown that brings up the warning, approx.
@@ -55,7 +56,7 @@ export const windAt = (t, z, k = 1) => {
 /** Parked on the pad, rotor still. */
 export const parked = (o = {}) => ({
   t: 0, n: 0, e: 0, h: F.cgH, vn: 0, ve: 0, vh: 0, psi: 0, th: 0, ph: 0, p: 0, q: 0, r: 0,
-  om: 0, qe: 0, gov: 0, lam: 0, start: 0, coll: 0, collL: 0, tf: -F.attHover, tr: 0, ped: 0, // rotor, engines, control lags
+  om: 0, qe: 0, ng: 0, hit: 0, hits: 0, gov: 0, lam: 0, start: 0, coll: 0, collL: 0, tf: -F.attHover, tr: 0, ped: 0, // rotor, engines, control lags
   power: 0, torque: 0, thrust: 0, ground: 1, light: 1, agl: 0, ext: 0, va: 0, warn: '', stop: '', land: 0,
   sas: {uc: 0, vc: 0, iu: 0, iv: 0, psi: 0, ir: 0, hold: null, alt: null}, lon: 0, lat: 0, pdl: 0, ...o,
 });
@@ -180,6 +181,8 @@ export function step(s, c, dt) {
     want = clamp(m.torque + (1 - nr) * 420000 + gov, 0, start > 0 ? lerp(F.startTorque, most, start) : Math.min(F.startTorque, most));
   } else { start = 0; gov = 0; }
   const qe = lag(s.qe, want, F.engineLag);
+  // the gas generator: idle, then up with the power asked of it. It winds down slowly when the fuel stops.
+  const ngT = c.power ? F.ngIdle + (1 - F.ngIdle) * clamp(qe * s.om / F.engineMax) : 0; const ng = lag(s.ng, ngT, ngT > s.ng ? (s.ng < F.ngIdle ? F.ngStart : F.ngUp) : c.power ? F.ngUp : F.ngDown);
   const brake = !c.power && s.ground && nr < 0.5 ? 5200 : 0;
   const om = Math.max(0, s.om + ((qe - m.torque - (s.om > 0 ? brake + 150 : 0)) / F.J) * dt);
 
@@ -228,8 +231,9 @@ export function step(s, c, dt) {
   if (Math.abs(ph) > 70 * D || Math.abs(th) > 55 * D) stop = 'Too steep. Flight paused.';
   else if (ground && (Math.abs(ph) > 22 * D || Math.abs(th) > 24 * D)) stop = 'Tipping over. Flight paused.';
   if (land) warn = 'Hard landing'; else if (!ground && nr < 0.95) warn = 'Low rotor speed, lower the collective'; else if (torque > 100.5) warn = 'Over torque, lower the collective';
+  const hit = ground && !s.ground ? -s.vh : s.hit; const hits = s.hits + (ground && !s.ground && s.vh < -0.12 ? 1 : 0);
   if (stop) return {...s, va: 0, vn: 0, ve: 0, vh: 0, p: 0, q: 0, r: 0, warn, stop, land};
-  return {...s, t, n: s.n + vn * dt, e: s.e + ve * dt, h: s.h + vh * dt, vn, ve, vh, psi, th, ph, p, q, r, om, qe, gov, lam, start, coll, collL, tf, tr, ped, power, torque, thrust: m.thrust, mq: m.torque, tail, ground, light: clamp(light), agl, ext, va: u, warn, stop, land, sas, lon, lat, pdl};
+  return {...s, t, n: s.n + vn * dt, e: s.e + ve * dt, h: s.h + vh * dt, vn, ve, vh, psi, th, ph, p, q, r, om, qe, ng, hit, hits, gov, lam, start, coll, collL, tf, tr, ped, power, torque, thrust: m.thrust, mq: m.torque, tail, ground, light: clamp(light), agl, ext, va: u, warn, stop, land, sas, lon, lat, pdl};
 }
 
 /** Any frame time, in steps of at most 1/120 s. */
@@ -241,10 +245,11 @@ export function readout(s) {
   const sp = shafts(nr);
   return {
     ...sp, nr: nr * 100, coll: s.coll, pitch: (K.hoverPitch * s.coll) / K.hoverCollective, tip: s.om * K.R, power: hp, perEngine: hp / 2, torque: s.torque, thrust: s.thrust, lift: s.thrust / K.weight,
-    core: K.core * (0.62 * clamp(s.qe / 4000) + 0.38 * clamp(hp / 3600)), tailTip: (sp.tail / 60) * 2 * Math.PI * K.Rt,
+    core: K.core * s.ng, tailTip: (sp.tail / 60) * 2 * Math.PI * K.Rt,
     height: s.ext * 0.5, stab: clamp(1 - (s.va - 15) / 16) * s.ext, // the tailplane comes up with speed [TM108863 fig 3g]
     agl: s.agl, climb: s.vh, air: Math.max(0, s.va), ground: Math.hypot(s.vn, s.ve), heading: ((s.psi / D) % 360 + 360) % 360,
     drift: [s.vn * cs + s.ve * sn, -s.vn * sn + s.ve * cs], warn: s.warn, stop: s.stop, onGround: !!s.ground,
+    speed: Math.hypot(s.vn, s.ve, s.vh), bank: s.ph / D, hit: s.hit, hits: s.hits,
   };
 }
 

@@ -177,6 +177,8 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Start-up torque | 25,500 N m | invented, "simulation pacing": 9 s to 99%, like the Start-up button |
 | Engine lag 0.45 s, drag areas side and top, centre of gravity 1.6 m up, stick travel ±4.5 in, fin side force, hard landing at 2.4 m/s | | approx. |
 | Wind | 1.8 m/s with gusts of ±0.9 | invented |
+| Engine core speed Ng | 63% at idle, 100% at full power; lags 1.9 s starting, 0.5 s running, 5.5 s running down | approx. |
+| Sound | rotor beat at 4 x 289 / 60 = 19.3 Hz, tail rotor at 4 x 1,403 / 60 = 93.5 Hz, whine at 2 and 5 turns of the core | frequencies from the shaft speeds above; loudness by ear |
 
 Checks against published numbers:
 

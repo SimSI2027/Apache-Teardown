@@ -7,6 +7,7 @@ import {createStage} from '../apache-shared/stage.js';
 import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHASE, CTL, FLY_SCALE, HUD, KEYS, makeFly} from './fly.js';
 import {PANEL, makeSetup} from './setup.js';
+import {makeSound} from '../apache-shared/sound.js';
 
 const Q = new URLSearchParams(location.search);
 const IDLE = Number(Q.get('idle') || 25);
@@ -119,6 +120,13 @@ const sync = () => {
   document.body.classList.toggle('night', !!tog.thermal);
   buildNotes();
 };
+// sound: nothing exists until the visitor asks for it, and a hidden page is silent
+let snd = null; let sndOn = false; let sndAt = 0;
+const sound = () => {
+  sndOn = !sndOn; press($('#f-sound'), sndOn); if (!snd && sndOn) { try { snd = makeSound(new AudioContext()); } catch { sndOn = false; press($('#f-sound'), false); return; } }
+  if (sndOn) snd.ctx.resume();
+};
+addEventListener('visibilitychange', () => { if (snd) { if (document.hidden) snd.ctx.suspend(); else if (sndOn) snd.ctx.resume(); } });
 const center = () => Object.assign(off, {az: 0, el: 0, k: 1});
 const act = {
   sys(k) { if (sys === k) { sys = null; view = 'hero'; viewAt = T; } else { sys = k; sysAt = T; explodeTo = 0; } mode = 'open'; center(); sync(); },
@@ -283,7 +291,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   lastInput = T; takeOver();
   if (b.dataset.sys) act.sys(b.dataset.sys); else if (b.dataset.mode) act.mode(b.dataset.mode); else if (b.dataset.view) act.view(b.dataset.view);
-  else if (b.dataset.tab) tab(b.dataset.tab); else if (['xray', 'thermal', 'start', 'fly'].includes(b.id)) act[b.id](); else if (b.id === 'f-thermal') act.thermal();
+  else if (b.dataset.tab) tab(b.dataset.tab); else if (['xray', 'thermal', 'start', 'fly'].includes(b.id)) act[b.id](); else if (b.id === 'f-thermal') act.thermal(); else if (b.id === 'f-sound') sound();
 });
 $('#tour').addEventListener('click', (e) => e.stopPropagation(), true);
 $('#s').addEventListener('input', (e) => { takeOver(); act.s(Number(e.target.value)); });
@@ -293,7 +301,7 @@ $('#help').addEventListener('click', () => { takeOver(); keys($('#keys').hidden)
 canvas.addEventListener('pointerdown', () => keys(false));
 addEventListener('keydown', (e) => { takeOver(); if (setup.key(e)) return; if (flying === 2 && pilot.key(e, true)) return; if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
 addEventListener('keyup', (e) => { if (flying === 2) { pilot.key(e, false); lastInput = T; } });
-const pilot = makeFly({$, onInput: () => takeOver(), camera: () => act.view(view === 'chase' ? 'hero' : 'chase'), look: (x, y) => { off.az -= x * 70; off.el = clamp(off.el + y * 45, -40, 80); }});
+const pilot = makeFly({$, onInput: () => takeOver(), sound, camera: () => act.view(view === 'chase' ? 'hero' : 'chase'), look: (x, y) => { off.az -= x * 70; off.el = clamp(off.el + y * 45, -40, 80); }});
 const setup = makeSetup({$, io: pilot.io, onInput: () => takeOver(), onOpen: () => keys(false)});
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
@@ -358,6 +366,7 @@ const frame = (now) => {
   const hand = pilot.io.poll(dt); if (setup.open) { setup.draw(); if (hand.moved) lastInput = T; }
   if (flying === 2) pilot.step(dt);
   const m = flying === 2 ? pilot.read() : state(s);
+  if (snd && T - sndAt > 0.03) { sndAt = T; const on = sndOn && flying === 2 && !m.stop; if (on) snd.level = snd.set(m); else snd.fade(0); if (!on && snd.live) { snd.live = false; setTimeout(() => { if (snd.live === false && !sndOn) snd.ctx.suspend(); }, 900); } else snd.live = on; }
   const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
   near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); glide(val, 'explode', explodeTo, dt, 0.55);
   for (const k in val.open) glide(val.open, k, sys === k ? 1 : 0, dt, sys === k ? 1.05 : 0.6);
@@ -407,5 +416,5 @@ await ready;
   while (!done) { const p = programs(); const n = p.filter((q) => q.isReady?.() ?? true).length; step(0.45 + 0.5 * (p.length ? n / p.length : 0)); await Promise.race([warming, new Promise((r) => setTimeout(r, 60))]); }
   step(0.97);
 }
-window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot, setup};
+window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot, setup, get sound() { return snd; }, get soundOn() { return sndOn; }};
 last = performance.now(); requestAnimationFrame(frame);

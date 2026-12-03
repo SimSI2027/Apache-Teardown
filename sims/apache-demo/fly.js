@@ -15,18 +15,18 @@ export const HUD = `<div class="fdata"><dl>
   <div><dt>Airspeed</dt><dd id="f-air"></dd></div><div><dt>Heading</dt><dd id="f-hdg"></dd></div>
   <div class="drift"><dt>Drift</dt><dd id="f-drift"></dd><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46"/><circle r="23"/><path d="M0-46V46M-46 0H46"/><path class="nose" d="M0-13L7 10H-7Z"/><line id="f-dv" x1="0" y1="0" x2="0" y2="0"/><circle id="f-dp" r="4"/></svg></div></dl></div>`;
 export const CTL = `<div class="fctl">
-  <div class="fbtn"><button id="f-power" aria-pressed="false">Start engines</button><button id="f-assist" aria-pressed="true">Assist</button><button id="f-raw" aria-pressed="false">Raw</button><button id="f-thermal" aria-pressed="false">Thermal</button><button id="f-reset">Back to the pad</button></div>
+  <div class="fbtn"><button id="f-power" aria-pressed="false">Start engines</button><button id="f-assist" aria-pressed="true">Assist</button><button id="f-raw" aria-pressed="false">Raw</button><button id="f-thermal" aria-pressed="false">Thermal</button><button id="f-sound" aria-pressed="false">Sound</button><button id="f-reset">Back to the pad</button></div>
   <div class="lever" id="lever" role="group" aria-label="Collective lever"><u hidden></u><i></i><b></b><span>Collective</span></div>
   <div class="sticks"><div class="pad" id="cyc" role="group" aria-label="Cyclic stick"><u></u><b></b><span>Cyclic</span></div>
   <div class="ped" id="pedals" role="group" aria-label="Pedals"><u></u><b></b><span>Pedals</span></div></div></div>
   <div class="fnote" id="f-note" role="status" hidden></div>
   <div class="fwarn" id="f-warn" role="alert" hidden><b></b><button id="f-again">Back to the pad</button></div>`;
 const row = (k, t, cl = '') => `<dt${cl && ` class="${cl}"`}>${k}</dt><dd${cl && ` class="${cl}"`}>${t}</dd>`;
-export const KEYS = `<div id="fkeys"><h2>Fly</h2><dl>${[['W, S', 'collective: hold for up, down'], ['Shift', 'with W or S: slower, for fine changes'], ['Arrows', 'cyclic: forward, back, left, right'], ['A, D', 'pedals: turn left, right'], ['E', 'engines on or off'], ['Q', 'Assist or Raw'], ['R', 'back to the pad'], ['C', 'chase or study camera'], ['H', 'hide the panels']].map(([k, t]) => row(k, t, 'desk')).join('')}
+export const KEYS = `<div id="fkeys"><h2>Fly</h2><dl>${[['W, S', 'collective: hold for up, down'], ['Shift', 'with W or S: slower, for fine changes'], ['Arrows', 'cyclic: forward, back, left, right'], ['A, D', 'pedals: turn left, right'], ['E', 'engines on or off'], ['Q', 'Assist or Raw'], ['R', 'back to the pad'], ['C', 'chase or study camera'], ['M', 'sound on or off'], ['H', 'hide the panels']].map(([k, t]) => row(k, t, 'desk')).join('')}
   ${row('Lever, stick, pedals', 'drag and hold', 'touch')}${row('Joystick', 'stick, throttle and pedals work at once')}${row('Gamepad', 'left stick: collective, pedals. Right stick: cyclic. A: engines')}${row('Assist', 'holds the hover when you let go')}${row('Raw', 'no help at all')}</dl></div>
   <button id="su-open">Set up joystick, throttle, pedals</button>`;
 
-export function makeFly({$, onInput, camera, look}) {
+export function makeFly({$, onInput, camera, look, sound}) {
   let s = parked(); let on = false;
   const c = hands();
   const key = {}; const drag = {}; // what the keys and the pointers ask for
@@ -45,7 +45,7 @@ export function makeFly({$, onInput, camera, look}) {
     get on() { return on; }, get s() { return s; }, get c() { return c; }, tour, io, lv, park,
     enter() { s = parked(); Object.assign(c, hands()); tour.climb = 0; for (const k in soft) soft[k] = 0; for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; letGo(); parkIt(); on = true; sync(); },
     leave() { on = false; for (const id of ['#f-note', '#f-warn']) $(id).hidden = true; },
-    reset() { const p = c.power; const a = c.assist; s = p ? parked({om: F.om0, start: 1, qe: 9000}) : parked(); Object.assign(c, hands({power: p, assist: a})); letGo(); parkIt(); sync(); },
+    reset() { const p = c.power; const a = c.assist; s = p ? parked({om: F.om0, start: 1, qe: 9000, ng: F.ngIdle + 0.08}) : parked(); Object.assign(c, hands({power: p, assist: a})); letGo(); parkIt(); sync(); },
     power() { c.power = c.power ? 0 : 1; sync(); },
     assist(v) { if (c.assist === v) return; c.assist = v; c.coll = s.coll; sync(); },
     step(dt) {
@@ -80,7 +80,7 @@ export function makeFly({$, onInput, camera, look}) {
       if (k === 'shift') { key.shift = down; return false; }
       if (['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { key[k] = down; e.preventDefault(); return true; }
       if (!down || e.repeat) return false;
-      if (k === 'e') api.power(); else if (k === 'q') api.assist(!c.assist); else if (k === 'r') api.reset(); else if (k === 'c') camera(); else return false;
+      if (k === 'e') api.power(); else if (k === 'q') api.assist(!c.assist); else if (k === 'r') api.reset(); else if (k === 'c') camera(); else if (k === 'm') sound(); else return false;
       return true;
     },
     release() { for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; },

@@ -1,11 +1,10 @@
 // print a film's anchor table A, the parts' rest points the close-up cameras aim at (node sims/green/anchors_dump.mjs <entry> <global>)
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, playwright} from '../../paths.mjs';
+import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 
 const [entry, glob] = process.argv.slice(2);
-const {chromium} = playwright();
-const browser = await chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const browser = await launch('capture');
 const page = await browser.newPage({viewport: {width: 1600, height: 900}, deviceScaleFactor: 1});
 await page.addInitScript(() => {
   window.__CAPTURE = true;

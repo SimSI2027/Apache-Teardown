@@ -1,8 +1,8 @@
 // node sims/tests/parts.mjs <out.png> : from the cutaway drawing's viewpoint, how many pixels each part covers (exterior skin first).
 import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, PYTHON, playwright} from '../../paths.mjs';
+import {DIST, PYTHON} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const out = process.argv[2];
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const b = await launch('test');
 const p = await b.newPage({viewport: {width: 1600, height: 900}}); await p.goto(pathToFileURL(path.join(DIST, 'apache-lab.html')).href); await p.waitForFunction(() => window.LAB?.ready);
 await p.evaluate(() => LAB.flat({s: 1, cut: 1, ph: {rotor: Math.PI / 4, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0}}, {t: [6, 1.9, 0], az: 56, el: 24, d: 44, fov: 20}, {mode: 'part', skip: ['blade', 'store', 'glass']}));
 await p.screenshot({path: out});

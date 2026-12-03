@@ -1,5 +1,31 @@
 # Status
 
+## Run of 2026-12-03 (started 00:04)
+
+### Phase 0, rename: done
+- The repo is now SimSI2027/Apache-Teardown. Remote, README, og: tags, release notes, repo homepage and package files are updated.
+- https://simsi2027.github.io/Apache-Teardown/ loads (200, checked with Playwright).
+- **The old Pages URL `simsi2027.github.io/` + lowercase name gives 404.** GitHub does not redirect Pages after a rename, and the path is case-sensitive. The old repo URL on github.com does redirect.
+- Decision: no redirect page. It would need a second public repo (`simsi2027.github.io`), which was not asked for.
+- `package.json` lost its `name` field: npm only allows lowercase there.
+
+### Phase 1, GPU routing: done
+- Tests run in installed Edge on the AMD chip, captures in Playwright's Chromium on the RTX 4090. Windows picks by executable: `node gpu.mjs --setup` writes the preferences, `node gpu.mjs` checks them. Edge was already set to power saving; two Playwright executables were set to high performance.
+- Every script starts its browser through `gpu.mjs`, which prints the renderer string and stops with an error on software rendering or the wrong chip.
+- Capture, 60 frames at 1920x1080: 14.6 to 14.9 frames/s before, 14.5 to 15.1 after. No change, because captures already ran on the 4090.
+- The frozen front test has one changed line, the browser launch. Its score is the same, 0.910. New SHA-256 start of `front.mjs`: 206649a8.
+
+fps while the tour runs, AMD Radeon integrated graphics, Edge (screen limit 144):
+
+| Quality step | 0 | 1 | 2 | 3 | 4 | Automatic |
+|---|---|---|---|---|---|---|
+| 1600x900 | 31 | 63 | 77 | 144 | 144 | step 1, 64 fps |
+| 390x844 | 41 | 137 | 144 | 144 | 144 | step 1, 144 fps |
+
+Last run's table was lower because Playwright's headless browser is capped at 60.
+
+## Earlier runs
+
 ## Report, overnight run of 2026-12-02 (22:23 to 23:55)
 
 All 6 phases are done. **One check still fails:** mechanism visible is 0.196 of the bounding box, the target was 0.21. The front check passes only on the new photo reference, not on the old drawing.

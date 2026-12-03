@@ -21,9 +21,9 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, FFMPEG, OUT, PYTHON, playwright} from '../paths.mjs';
+import {DIST, FFMPEG, OUT, PYTHON} from '../paths.mjs';
+import {launch} from '../gpu.mjs';
 
-const {chromium} = playwright();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -66,12 +66,7 @@ const stamp = new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '');
 const out = path.resolve(opt('out', path.join(OUT, still ? `${label}-${still}.png` : `${label}-${stamp}.mp4`)));
 fs.mkdirSync(path.dirname(out), {recursive: true});
 
-// Browser and GPU flags come from ../paths.mjs.
-const exe = CHROMIUM;
-const browser = await chromium.launch({
-  executablePath: exe,
-  args: CHROMIUM_ARGS,
-});
+const browser = await launch('capture');
 const dpr = Number(opt('dpr', 4 / 3));
 const page = await browser.newPage({viewport: {width: W, height: H}, deviceScaleFactor: dpr});
 page.on('console', (m) => m.type() === 'error' && console.error('[page]', m.text()));
@@ -189,12 +184,12 @@ for (let i = 0; i < frames; i++) {
   await draw(from + i / fps);
   const buf = await page.screenshot({type: 'jpeg', quality: 97});
   if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
-  if (i % fps === 0) process.stdout.write(`\r${i}/${frames} frames  ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if (i % fps === 0) process.stdout.write(`\r${i}/${frames} frames  ${((Date.now() - t0) / 1000).toFixed(1)} s, ${(frames / ((Date.now() - t0) / 1000)).toFixed(1)} frames/s`);
 }
 ff.stdin.end();
 await new Promise((r) => ff.on('close', r));
 await browser.close();
-console.log(`\r${frames}/${frames} frames  ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(`\r${frames}/${frames} frames  ${((Date.now() - t0) / 1000).toFixed(1)} s, ${(frames / ((Date.now() - t0) / 1000)).toFixed(1)} frames/s`);
 
 if (music) {
   await new Promise((r, j) =>

@@ -1,8 +1,8 @@
 // node sims/tests/smoke.mjs [url] : every control must change the scene, at 1600x900 and 390x844. Exit code 1 on any failure.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, playwright} from '../../paths.mjs';
+import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const b = await launch('test');
 let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${x}`); };
 for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {

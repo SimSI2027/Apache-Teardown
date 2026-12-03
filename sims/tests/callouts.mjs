@@ -1,8 +1,8 @@
 // node sims/tests/callouts.mjs [url] : at both sizes, every part's labels must not overlap each other, cover another label's target, sit on a panel or leave the screen.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, playwright} from '../../paths.mjs';
+import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const url = process.argv[2] || pathToFileURL(path.join(DIST, 'apache-demo.html')).href;
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS}); let bad = 0;
+const b = await launch('test'); let bad = 0;
 for (const [w, h, touch] of [[1600, 900, false], [1280, 720, false], [390, 844, true]]) {
   const c = await b.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1}); const p = await c.newPage();
   await p.goto(`${url}?idle=9999`); await p.waitForFunction(() => window.SIM_SHOWN && LIVE.T > 5.6, null, {timeout: 90000}); await p.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift'})));

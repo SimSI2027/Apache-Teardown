@@ -1,8 +1,8 @@
 // node sims/tests/tour.mjs <out.jpg> [w h] [t,t,...] : plays the demo page in real time and takes stills at those seconds.
 import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, PYTHON, playwright} from '../../paths.mjs';
+import {DIST, PYTHON} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const [out, w = 1600, h = 900, ts = '1.5,3,5.4,9.5,14.5,19.4,24.3,29.2,34,38.9,41.5,46.5,52,56,61.5,66,74,81'] = process.argv.slice(2);
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const b = await launch('capture');
 const p = await b.newPage({viewport: {width: +w, height: +h}});
 p.on('console', (m) => m.type() === 'error' && console.log('ERR', m.text())); p.on('pageerror', (e) => console.log('PAGEERR', e.message));
 await p.goto(pathToFileURL(path.join(DIST, 'apache-demo.html')).href + (process.env.Q || ''));

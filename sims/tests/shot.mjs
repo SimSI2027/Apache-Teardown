@@ -2,12 +2,11 @@
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, playwright} from '../../paths.mjs';
+import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const [out, ...jobs] = process.argv.slice(2);
 const [W, H] = (process.env.SIZE || '1600x900').split('x').map(Number);
 const list = jobs.join(' ').split(';;').map((j) => JSON.parse(j));
-const {chromium} = playwright();
-const b = await chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const b = await launch('capture');
 const p = await b.newPage({viewport: {width: W, height: H}, deviceScaleFactor: Number(process.env.DPR || 1)});
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.error('[page]', m.text().slice(0, 900)));
 p.on('pageerror', (e) => console.error('[page error]', e.stack.slice(0, 900)));

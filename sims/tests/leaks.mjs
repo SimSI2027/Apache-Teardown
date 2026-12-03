@@ -1,9 +1,9 @@
 // node sims/tests/leaks.mjs : nothing inside may show through a closed skin. Every internal part is drawn behind closed panels and counted, from 10 sides.
 import {pathToFileURL} from 'node:url'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, PYTHON, playwright} from '../../paths.mjs';
+import {DIST, PYTHON} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 // seen on purpose: the rotor system, what the cockpit glass shows, the gun, gear steel, and parts that hang outside
 const FINE = /^(hub|arm|damper|link|derot|swash|mast|radar|radome|tailMast|tail|tblade|seat_|panel_|screenWall|sidewall|bulkhead|controls|gun|gear|tailGear|blade|turret|pnvs|optics|canopy|exh|nac|ngb|eng|roofFit|fittings|stab|wing|belly|lamps|\()/;
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const b = await launch('test');
 const p = await b.newPage({viewport: {width: 1600, height: 900}}); await p.goto(pathToFileURL(path.join(DIST, 'apache-lab.html')).href); await p.waitForFunction(() => window.LAB?.ready);
 const names = await p.evaluate(() => LAB.names()); let bad = 0; const all = {};
 const V = [[0, 3], [30, 6], [60, 6], [90, 4], [130, 8], [180, 6], [230, 8], [270, 4], [310, 6], [90, 65], [90, -20], [270, -20]];

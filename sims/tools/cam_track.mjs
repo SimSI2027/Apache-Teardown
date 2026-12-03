@@ -1,10 +1,9 @@
 // print a film's camera every 0.5 s (node sims/green/cam_track.mjs <entry> <global> [step])
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
-import {CHROMIUM, CHROMIUM_ARGS, DIST, playwright} from '../../paths.mjs';
+import {DIST} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const [entry, glob, step = '0.5'] = process.argv.slice(2);
-const {chromium} = playwright();
-const browser = await chromium.launch({executablePath: CHROMIUM, args: CHROMIUM_ARGS});
+const browser = await launch('capture');
 const page = await browser.newPage({viewport: {width: 1600, height: 900}, deviceScaleFactor: 1});
 await page.addInitScript(() => { window.__CAPTURE = true; window.__SIM_CONFIG = {}; });
 await page.goto(pathToFileURL(path.join(DIST, `${entry}.html`)).href);

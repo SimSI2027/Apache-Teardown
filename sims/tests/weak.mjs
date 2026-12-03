@@ -1,12 +1,11 @@
-// node sims/tests/weak.mjs [soft|low] [url] [secs] : fps at every quality step, and where the automatic step-down lands. soft = software rendering, low = low-power GPU. Measured while the tour runs.
+// node sims/tests/weak.mjs [soft|low] [url] [secs] : fps at every quality step, and where the automatic step-down lands. soft = software rendering, low = the integrated GPU, in Edge. Measured while the tour runs.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
-import {CHROMIUM, DIST, playwright} from '../../paths.mjs';
+import {CHROMIUM, DIST, playwright} from '../../paths.mjs'; import {launch} from '../../gpu.mjs';
 const mode = process.argv[2] || 'soft';
 const url = (process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : pathToFileURL(path.join(DIST, 'apache-demo.html')).href);
 const secs = Number(process.argv[4] || 6);
 const steps = (process.env.STEPS || '').split(',').filter(Boolean).map(Number);
-const ARGS = mode === 'soft' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--hide-scrollbars'] : ['--use-angle=d3d11', '--force_low_power_gpu', '--ignore-gpu-blocklist', '--enable-webgl', '--hide-scrollbars'];
-const b = await playwright().chromium.launch({executablePath: CHROMIUM, args: ARGS});
+const b = mode === 'soft' ? await playwright().chromium.launch({executablePath: CHROMIUM, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--hide-scrollbars']}) : await launch('test');
 for (const [w, h] of [[1600, 900], [390, 844]]) {
   let first = true;
   const open = async (q) => {

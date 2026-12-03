@@ -1,12 +1,12 @@
 # Apache teardown
 
-An AH-64D Apache Longbow built entirely in code, running from one model, that takes itself apart part by part.
+An AH-64D Apache Longbow built entirely in code, running from one model, that takes itself apart part by part. You can fly it too.
 
 **[Open the live page](https://simsi2027.github.io/Apache-Teardown/)**
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.1/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.1/apache-short.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.2/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.2/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.2/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
@@ -26,6 +26,31 @@ Left alone, the page tours itself. Any click, drag, scroll or key hands you cont
 | H | Hides the panels |
 | Controls | Lists all of this on the page |
 
+## Fly
+
+Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach full speed. Push the collective lever up to lift off.
+
+| Control | Mouse or touch | Keyboard | Gamepad |
+|---|---|---|---|
+| Collective: up, down | Lever | W, S | Left stick up, down |
+| Cyclic: forward, back, sideways | Stick pad | Arrow keys | Right stick |
+| Pedals: turn | Pedal bar | A, D | Left stick left, right |
+| Engines on or off | Start engines | E | A button |
+| Assist or Raw | Assist, Raw | Q | |
+| Back to the pad | Back to the pad | R | |
+
+**Assist** holds the hover when you let go. **Raw** gives no help at all. There are no crashes: a hard landing or too steep an angle shows a warning and a way back to the pad.
+
+The flight model is tested against NASA flight-test reports:
+
+| | Model | Published |
+|---|---|---|
+| Collective in a hover | 61.9% | 63% |
+| Power in a hover | 1,963 hp | 1,970 hp |
+| Collective at 60 knots | 45.7% | about 45% |
+| Turn rate after 2 s with no pedal | 22° per second | 24° per second |
+| Nose angle at 60 knots | 0.4° down | 1.9° up, the weakest match |
+
 ## Subsystems
 
 Rotor head and Longbow radar, engines, drivetrain, cockpit, nose sensors, tail rotor and airframe. Each has its own camera and labels. The gun and stores are outside shapes only.
@@ -43,18 +68,25 @@ Numbers marked **approx.** on the page are calculated or have no open source: en
 | Proportions against the 3-view, worst | 2.7% | 3% |
 | Side outline against the drawing (overlap) | 0.91 | 0.90 |
 | Front outline against an AH-64D photo (overlap) | 0.91 | 0.90 |
-| Front outline against an older AH-64A drawing (overlap) | 0.75 | 0.90, not met |
 | Mechanism visible when open, share of the whole frame around the aircraft | 0.196 | 0.21, not met |
 
 ### How fast it runs
 
 The page picks one of five quality steps by itself.
 
-| Computer | Automatic step | Frames per second at 1600x900 |
-|---|---|---|
-| RTX 4090 | 0, full quality | 60 (screen limit) |
-| AMD integrated graphics | 2 | about 40 |
-| No graphics chip (software rendering) | 4, lowest | 25 or more |
+| Graphics | Automatic step | Study, 1600x900 | Fly, 1600x900 | Fly, phone size |
+|---|---|---|---|---|
+| RTX 4090 | 0, full quality | 60 (screen limit) | 60 (screen limit) | |
+| AMD integrated graphics | 1 | 64 | 136 | 144 (screen limit) |
+| No graphics chip (software rendering) | 4, lowest | 25 or more | 40 | |
+
+Frames per second for each quality step on the integrated graphics, with the page at 1600x900:
+
+| Step | 0 | 1 | 2 |
+|---|---|---|---|
+| Frames per second | 45 | 88 | 114 |
+
+Tests run on the integrated graphics and renders on the RTX 4090. `gpu.mjs` picks the browser for each, reads back which chip really ran, and stops if it is the wrong one. On a computer with one graphics chip, set `GPU=any`.
 
 ## Build it
 
@@ -62,6 +94,9 @@ The page picks one of five quality steps by itself.
 npm install
 node sims/build.mjs apache-demo   # out/dist/apache-demo.html
 node sims/site.mjs                # index.html
+node sims/tests/flight.test.mjs   # the flight model against published numbers
+node sims/tests/fly.mjs           # the same flight through the page's own controls
+sh sims/media.sh                  # the stills and videos
 ```
 
 ## Credits

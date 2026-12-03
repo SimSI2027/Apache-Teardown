@@ -58,6 +58,19 @@ Decisions: the Apache has wheels, not skids, so contact is three wheels with bra
 - One smoke check, "view top", failed once on the live page (19.4, needed 19.8). The cause was the test: its baseline included blades passing the camera. The blades now stand still while pictures are compared; the baseline fell from 14 to 6 and every check got stricter.
 - The front outline check now uses only the AH-64D photo (0.910). The AH-64A drawing is used for the side view (0.910).
 
+### Phase 5, media and release v1.2: done
+- `sh sims/media.sh` renders the hero still, the card, the film, the short and the new 10 s Fly clip on the RTX 4090. `node sims/tests/media.mjs` checks the videos; all pass.
+
+| Video | Format | Loudness | True peak | Colour against a browser frame |
+|---|---|---|---|---|
+| Film, 21 s | yuv420p, 1920x1080, 60 fps | -14.0 LUFS | -2.2 dB | within 0.6 levels |
+| Short, 10 s | same | -14.0 LUFS | -3.5 dB | within 0.6 levels |
+| Fly, 10 s | same | -14.0 LUFS | -3.5 dB | within 0.5 levels |
+
+- 4K capture ran at 9.4 to 10.4 frames/s.
+- The Fly clip (`sims/apache-fly`) is the flight model flown by a script. It runs faster than real time; the factor is printed on screen (3.2x for the start-up, 1.6x after). Its hover slides sideways on purpose, so the drift shows.
+- Two film labels used to slide under the number panel. Fixed. Encoder names are now stripped from the files.
+
 ## Earlier runs
 
 ## Report, overnight run of 2026-12-02 (22:23 to 23:55)

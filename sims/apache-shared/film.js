@@ -25,7 +25,7 @@ const CAM = {
   exploded: (u) => [34 + 5 * u, 13, 21.5, 4.96, 3.1, 0, 36],
   hero: (u) => [2 + 5 * u, 1.5, 11.6, 4.9, 2.4, 0, 37],
 };
-const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}
+export const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}
 .f{position:absolute}.bk{left:22px;top:20px;width:302px;height:206px;background:rgba(241,242,240,.86);border-radius:2px}.bs div.on{z-index:1}.ttl{left:44px;top:32px;font-size:20px;font-weight:650}.num{left:41px;top:52px;font-size:104px;line-height:1.08;font-weight:560;letter-spacing:-.05em}.unit{left:44px;top:166px;font-size:17px;color:#5b615d;line-height:1.4}
 .bs{right:44px;top:34px;width:212px}.bs div{height:42px;line-height:40px;border:1px solid #cfd2cd;border-radius:3px;padding:0 15px;margin-bottom:8px;font-size:16px;font-weight:500;background:rgba(241,242,240,.88)}.bs div.on{background:#1b1e1c;color:#f1f2f0;border-color:#1b1e1c}
 .ft{left:34px;bottom:22px;padding:4px 10px;background:rgba(241,242,240,.86);font-size:15px;color:#5b615d}.nt{left:0;top:0;font-size:19px;font-weight:620;line-height:1.28;white-space:nowrap;background:rgba(241,242,240,.9);padding:4px 9px;border-radius:2px}.nt small{display:block;font-size:15px;font-weight:400;color:#5b615d}
@@ -106,12 +106,12 @@ export function filmSim(TL) {
         on.sort((x, y) => x.q[0] - y.q[0]);
         const put = (n, x, y, ax, ay) => { n.el.style.transform = `translate(${x}px,${y}px)`; n.l.setAttribute('x1', ax); n.l.setAttribute('y1', ay); n.l.setAttribute('x2', n.q[0]); n.l.setAttribute('y2', n.q[1]); n.c.setAttribute('cx', n.q[0]); n.c.setAttribute('cy', n.q[1]); };
         if (SYS[a].row) {
-          const y = Math.max(36, Math.min(...on.map((n) => n.q[1])) - SYS[a].row - 20); let x = 290;
+          const y = Math.max(36, Math.min(...on.map((n) => n.q[1])) - SYS[a].row - 20); let x = 340;
           on.forEach((n, i) => { const room = on.slice(i).reduce((s, b) => s + b.w + 16, 0); const X = clamp(n.q[0] - n.w / 2, x, Math.max(x, W - 270 - room)); x = X + n.w + 16; put(n, X, y, clamp(n.q[0], X + 10, X + n.w - 10), y + n.h); });
         } else for (const side of [0, 1]) {
           if (learn === a) on.forEach((n, i) => { n.side = i < Math.ceil(on.length / 2) ? 0 : 1; });
           const c = on.filter((n) => n.side === side).sort((x, y) => x.q[1] - y.q[1]); let y = 210;
-          for (const n of c) { const Y = Math.max(y, Math.min(H - 110, n.q[1] - n.h - 40)); y = Y + n.h + 16; const X = side ? Math.min(W - 270 - n.w, n.q[0] + 190) : Math.max(60, n.q[0] - 190 - n.w); put(n, X, Y, side ? X : X + n.w, Y + n.h / 2); }
+          for (const n of c) { const Y = Math.max(y, Math.min(H - 110, n.q[1] - n.h - 40)); y = Y + n.h + 16; const X = side ? Math.min(W - 270 - n.w, n.q[0] + 190) : Math.max(Y < 250 ? 344 : 60, n.q[0] - 190 - n.w); put(n, X, Y, side ? X : X + n.w, Y + n.h / 2); }
         }
       }
     };

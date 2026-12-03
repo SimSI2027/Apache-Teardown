@@ -29,7 +29,7 @@ def score(mix, tl):
     changes = [(0.12 + b * bar, [f for f in CHORDS[b % len(CHORDS)][0][:4]]) for b in range(int(dur / bar) + 1)]
     pl, pr = pad(dur, changes, volume=envelope([(0, 0), (1.0, 1), (dur - 1.6, 1), (dur, 0)]), detune=0.8, tremolo=0.18, xfade=0.5)
     mix.put_stereo(0, pl, pr, 0.07)
-    # the fly-in: one air that follows the bank
+    # the opening: one long air
     mix.put(0.0, airy(2.4, 500, 1500, 0.6), 0.024, pan=-0.3)
     for e in tl["script"]:
         t, act = e["t"], e["act"]
@@ -55,5 +55,14 @@ def score(mix, tl):
             mix.put(t, airy(1.0, 2200, 600, 0.5), 0.02, pan=0.15)
             for i, dt in enumerate((0.6, 0.8, 1.0)):
                 mix.put(t + dt, click(2000 + 300 * i, 0.03), 0.05, pan=-0.3 + 0.3 * i)
+        elif act == "start":
+            mix.put(t, airy(2.2, 300, 1500, 0.7), 0.028, pan=0.1)
+        elif act == "lift":
+            mix.put(t + 1.6, airy(1.6, 400, 2000, 0.7), 0.032, pan=-0.1)
+        elif act == "hover":
+            mix.put(t + 0.2, airy(1.2, 600, 1600, 0.5), 0.022, pan=0.3)
+        elif act == "turn":
+            mix.put(t, airy(2.4, 500, 1900, 0.6), 0.026, pan=-0.3)
+            mix.put(t + 0.3, blip(hz("D6"), 0.3, 0.1), 0.02)
         elif act == "hero":
             mix.put(t + 1.0, airy(min(2.0, dur - t - 1.02), 400, 2200, 0.7), 0.032, pan=-0.4)

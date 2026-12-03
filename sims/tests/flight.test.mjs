@@ -35,7 +35,7 @@ c.climb = 0.8; fly(6, 'climb away'); c.climb = 0;
 c.lon = 0.89; let lowest = 9e9; fly(45, 'to 60 kt', (q) => { lowest = Math.min(lowest, q.agl); return q.va > 60 * KT; });
 const t60 = s.va / KT; fly(12, 'cruise'); const cr = {coll: s.coll, th: s.th / D, power: s.power / HP, kt: s.va / KT};
 ok('forward flight to 60 kt', t60 >= 59.9 && lowest > 3, `${f1(cr.kt)} kt, lowest ${f1(lowest)} m`);
-ok('translational lift: less collective than the hover, as in the flight data (about 45% at 60 kt)', cr.coll < hov.coll && Math.abs(cr.coll - 45) < 8, `${f1(cr.coll)}%, nose ${f1(cr.th)}° (flight data 1.9°), ${f1(cr.power, 0)} hp`);
+ok('translational lift: less collective than the hover, as in the flight data (about 45% at 60 kt)', cr.coll < hov.coll && Math.abs(cr.coll - 45) < 8, `${f1(cr.coll)}%, nose ${f1(cr.th)}° at ${f1(cr.kt)} kt, ${f1(cr.power, 0)} hp`);
 const hc = s.psi; fly(6, 'straight'); ok('holds its heading in the cruise', Math.abs(s.psi - hc) < 3 * D, `${f1((s.psi - hc) / D)}° in 6 s`);
 const h0 = s.psi; c.lat = 0.7; fly(6, 'banked turn'); const bank = s.ph / D; c.lat = 0; fly(3, 'roll out'); let dh = (s.psi - h0) / D; dh = ((dh % 360) + 360) % 360;
 ok('a banked turn brings the nose round', dh > 20 && dh < 180 && bank > 8, `${f1(dh)}° of heading, ${f1(bank)}° bank`);
@@ -63,5 +63,10 @@ ok('collective at 60 kt, flight data about 45%', Math.abs(v60.coll - 45) < 5, `$
 { let x = parked({om: F.om0, start: 0, h: 300, vn: 25, ground: 0, agl: 300, coll: 25, collL: 25, th: 3 * D, lam: 0.02}); for (let i = 0; i < 1200; i++) x = {...step(x, {...free, power: 0, coll: 22}, DT), th: 4 * D, ph: 0, p: 0, q: 0, r: 0, psi: 0, vn: 25, ve: 0, h: 300}; ok('engines off at 50 kt: the air keeps the rotor turning', x.om / F.om0 > 0.7, `${f1((x.om / F.om0) * 100)}% after 10 s, sinking ${f1(-x.vh)} m/s`); }
 { let x = {...h, ph: -3 * D}; const as = {...x, sas: {...h.sas, hold: [0, 0], ic: h.coll}}; let y = as; const cc = {...free, wind: 1, coll: h.coll, ped: F.pedalHover / F.pedalIn}; const ca = hands({power: 1}); for (let i = 0; i < 960; i++) { x = step(x, cc, DT); y = step(y, ca, DT); } const dx = Math.hypot(x.n, x.e); const dy = Math.hypot(y.n, y.e); ok('hands off for 8 s: Raw wanders away, Assist stays', dx > 4 && dx < 60 && dy < 3 && !y.stop, `${f1(dx)} m against ${f1(dy)} m`); }
 { const a = JSON.stringify(run(h, hands({climb: 1}), 0.1)); const b = JSON.stringify(run(h, hands({climb: 1}), 0.1)); ok('same inputs, same result', a === b, 'pure'); }
+// the nose attitude at 60 kt, flown on its own: Assist with the stick that holds about 60 kt, wind on, averaged over the 6 s windows where the speed is within 2 kt of 60
+{ let x = parked(); const cc = hands({power: 1}); const go = (sec, fn) => { for (let i = 0, n = Math.round(sec / DT); i < n; i++) { if (fn?.(x)) return; x = step(x, cc, DT); } };
+  go(60, (q) => q.om > F.om0 * 0.99); go(5); cc.climb = 1; go(25, (q) => q.agl > 2.3); cc.climb = 0; go(19); cc.climb = 0.8; go(6); cc.climb = 0; cc.lon = 0.82; go(45, (q) => q.va > 60 * KT);
+  let sum = 0; let n = 0; let kt = 0; for (let i = 0; i < 18 * 120; i++) { x = step(x, cc, DT); if (Math.abs(x.va / KT - 60) < 2) { sum += x.th / D; kt += x.va / KT; n++; } }
+  const nose = sum / Math.max(1, n); ok('nose attitude at 60 kt, flight data 1.9° nose up', n > 600 && Math.abs(nose - 1.9) < 0.5, `${f1(nose)}° at ${f1(kt / Math.max(1, n))} kt`); }
 if (process.argv[2]) fs.writeFileSync(process.argv[2], trace.join('\n'));
 void all; console.log(bad ? `${bad} FAILED` : 'all pass'); process.exit(bad ? 1 : 0);

@@ -170,6 +170,7 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Tail rotor | 0.494 rad/s² per inch of pedal, ±2.7 in | [TM108863], [SCHROEDER] |
 | Pedal in the hover | 40% from full left | [TM108863] fig 3f |
 | Hover attitude | 5.5° nose up | [TM108863] fig 3a |
+| Fuselage and stabilator pitching moment | 8.3 N m per (m/s)², nose up, so 4.9 kN m at 60 kt | **approx.**: one number fitted so the trimmed nose attitude at 60 kt matches the flight data; no published stabilator area or lift curve was found |
 | Drag area, front | 33.8 ft² | [TM4201] |
 | Rotor inertia | 5,630 kg m², plus 880 for the engines' power turbines | approx., integrated from the blade weight plot [TM4201] fig 7; turbine [BALLIN] |
 | Engine limit | 2 x 1,800 hp; warning above the transmission's 2,828 hp | [GE], [NASA-ART] |
@@ -185,7 +186,7 @@ Checks against published numbers:
 | Collective at 20 kt | 57.9% | about 57% |
 | Collective at 60 kt | 45.7% | about 45% |
 | Hover attitude in Assist | 5.4° up, 3.0° left | 5.5° up, 2.2° left |
-| Attitude at 60 kt | 0.5° down | 1.9° up |
+| Attitude at 60 kt, trimmed | 1.9° up (60.4 kt, averaged over 18 s with wind) | 1.9° up |
 | Yaw after 2 s with the pedals centred | 22°/s | 24°/s from the flight derivatives |
 
 Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.

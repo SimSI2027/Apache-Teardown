@@ -27,6 +27,7 @@ export const F = {
   pedalIn: 2.7, pedalHover: -0.54, // inches [SCHROEDER]; 40% from full left in the hover [TM108863 fig 3f]
   arm: 9.07, finH: 1.4, // m, tail rotor behind and above the centre of gravity
   fin: 1.9, // N per (m/s)^2, side force of the cambered fin, from the 60 kt pedal trim, approx.
+  stabM: 8.3, // N m per (m/s)^2, nose-up pitching moment of the fuselage and stabilator together (the tailplane pushes down), fitted to the flight-data nose attitude of 1.9 deg at 60 kt [TM108863 fig 3a], approx.
   flat: 33.8 * FT * FT, side: 14, top: 12, // m^2 of drag area: front [TM4201]; side and top approx.
   attHover: 5.5 * D, // nose-up attitude in the hover [TM108863 fig 3a]
   engineMax: 2 * 1800 * HP, engineLag: 0.45, startTorque: 25500, // W [GE]; s approx.; N m, simulation pacing
@@ -180,7 +181,7 @@ export function step(s, c, dt) {
   let fy = m.thrust * up[1] + drag(F.side) * v + tail + finY;
   let fz = m.thrust * up[2] + drag(F.top) * dn;
   let L = F.mBeta * tr * (m.thrust / K.weight) + F.Ixx * (at(F.Lp) * s.p + at(F.Lv) * v) * nr + tail * F.finH;
-  let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * at(F.Mq) * s.q * nr;
+  let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * at(F.Mq) * s.q * nr + F.stabM * u * Math.abs(u);
   let N = m.torque - F.arm * (tail + finY) + F.Izz * (at(F.Nr) * s.r + at(F.Nv) * v);
 
   // ---- wheels: spring and damper, brakes on

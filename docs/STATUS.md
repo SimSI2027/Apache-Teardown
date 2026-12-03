@@ -1,5 +1,10 @@
 # Status
 
+## Run of 2026-12-03, release v1.3
+Film, short and Fly clip re-rendered with the current geometry on `ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)` (checks on the AMD chip); frames 1.5, 4.5, 12.4 s and the tail beat show no internals through the skin, and `leaks.mjs` gives 0 parts over 4 px.
+All 3 videos: yuv420p 1920x1080 60 fps, -14.0 LUFS, true peak -2.2 / -3.5 / -3.5 dB, colour within 0.6 levels of a browser frame, metadata stripped (`node sims/tests/media.mjs`: all passed).
+Release v1.3 has the 3 videos, README links point to it, v1.2 is untouched; nothing else changed.
+
 ## Report, cleanup run of 2026-12-03
 
 All 4 items are done and pushed. Local and live page tests pass (smoke, fly, callouts, flight script).

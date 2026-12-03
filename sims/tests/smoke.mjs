@@ -22,10 +22,12 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   const keep = async () => { await p.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift'}))); };
   await p.mouse.click(w / 2, h * 0.45); await wait(100); ok('a click hands control over', !(await p.evaluate(() => LIVE.tour)));
   const st = () => p.evaluate(() => ({sys: LIVE.sys, s: LIVE.s, x: LIVE.explode}));
-  await tab('view'); await tap('[data-view=hero]'); await wait(2200);
+  // the blades stand still while pictures are compared, so only the control under test can change them
+  await p.evaluate(() => { LIVE.still = true; });
+  await tab('view'); await tap('[data-view=hero]'); await wait(4000);
   const base = async () => { await keep(); return grid(); };
   // noise floor: how much the running rotor alone changes the picture in 1.6 s
-  let a = await base(); await wait(1600); const floor = diff(a, await base()); console.log('     rotor-only change', floor.toFixed(2));
+  let a = await base(); await wait(1600); const floor = diff(a, await base()); console.log('     change with no input', floor.toFixed(2));
   const need = Math.max(1.2, floor * 1.35);
   for (const k of ['head', 'engines', 'drive', 'cockpit', 'nose', 'tail', 'airframe']) {
     await tab('parts'); a = await base(); await tap(`[data-sys=${k}]`); await wait(1600); const d = diff(a, await base()); ok(`part ${k}`, d > need && (await st()).sys === k, d.toFixed(1));
@@ -37,6 +39,7 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
   const slide = async (id, v) => { const r = await p.locator(id).boundingBox(); if (touch) await p.touchscreen.tap(r.x + 8 + (r.width - 16) * v, r.y + r.height / 2); else await p.mouse.click(r.x + 8 + (r.width - 16) * v, r.y + r.height / 2); };
   a = await base(); await slide('#explode', 0.98); await wait(1600); let d = diff(a, await base()); ok('explode slider', d > need && (await st()).x > 0.9, d.toFixed(1));
   await slide('#explode', 0.0); await wait(1200);
+  await p.evaluate(() => { LIVE.still = false; });
   const rpm = () => p.locator('#rpm').textContent(); const r0 = Number(await rpm()); await slide('#s', 0.25); await wait(400); const r1 = Number(await rpm()); ok('input slider moves the rotor speed', r1 < r0 - 50, `${r0} to ${r1}`);
   await tap('#start'); await wait(3000); const r2 = Number(await rpm()); for (let i = 0; i < 10; i++) { await wait(1000); await keep(); } const r3 = Number(await rpm()); ok('start-up runs the rotor up to 100%', r3 === 289 && r2 < 200, `${r2} to ${r3}`);
   await slide('#s', 1); await wait(300); ok('then the slider has the collective', (await st()).s > 0.95, (await p.locator('#v-s').textContent()));

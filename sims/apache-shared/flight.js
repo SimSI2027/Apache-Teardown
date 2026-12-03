@@ -216,6 +216,7 @@ export function step(s, c, dt) {
   if (Math.abs(ph) > 70 * D || Math.abs(th) > 55 * D) stop = 'Too steep. Flight paused.';
   else if (ground && (Math.abs(ph) > 22 * D || Math.abs(th) > 24 * D)) stop = 'Tipping over. Flight paused.';
   if (land) warn = 'Hard landing'; else if (!ground && nr < 0.95) warn = 'Low rotor speed, lower the collective'; else if (torque > 100.5) warn = 'Over torque, lower the collective';
+  if (stop) return {...s, va: 0, vn: 0, ve: 0, vh: 0, p: 0, q: 0, r: 0, warn, stop, land};
   return {...s, t, n: s.n + vn * dt, e: s.e + ve * dt, h: s.h + vh * dt, vn, ve, vh, psi, th, ph, p, q, r, om, qe, gov, lam, start, coll, collL, tf, tr, ped, power, torque, thrust: m.thrust, mq: m.torque, tail, ground, light: clamp(light), agl, ext, va: u, warn, stop, land, sas, lon, lat, pdl};
 }
 

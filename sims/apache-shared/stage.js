@@ -72,20 +72,20 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
 
   // floor: paper with a faint 1 m measuring grid that fades out, and a soft contact shadow
   const floorMat = new THREE.ShaderMaterial({
-    toneMapped: false, uniforms: {uBg: {value: PAPER.clone()}, uInk: {value: new THREE.Color('#b9beba')}, uA: {value: 1}, uOff: {value: new THREE.Vector2()}, uC: {value: new THREE.Vector2()}, uFly: {value: 0}},
+    toneMapped: false, uniforms: {uBg: {value: PAPER.clone()}, uInk: {value: new THREE.Color('#b9beba')}, uA: {value: 1}, uOff: {value: new THREE.Vector2()}, uC: {value: new THREE.Vector2()}, uFly: {value: 0}, uUp: {value: 0}},
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `uniform vec3 uBg, uInk; uniform float uA, uFly; uniform vec2 uOff, uC; varying vec3 w;
+    fragmentShader: `uniform vec3 uBg, uInk; uniform float uA, uFly, uUp; uniform vec2 uOff, uC; varying vec3 w;
       float bx(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return max(d.x, d.y); }
       float ln(float x, float k){ float d = abs(fract(x / k + 0.5) - 0.5) * k; float f = fwidth(x); return 1.0 - smoothstep(0.0, 1.0, (d - 0.006) / max(f * 1.2, 1e-4)); }
       void main(){ vec2 q = w.xz + uOff; float fw = max(fwidth(q.x), fwidth(q.y));
         float g = max(ln(q.x, 1.0), ln(q.y, 1.0)) * 0.18 * mix(1.0, 1.0 - smoothstep(0.08, 0.35, fw), uFly);
         g = max(g, max(ln(q.x, 5.0), ln(q.y, 5.0)) * 0.4 * mix(1.0, 1.0 - smoothstep(0.4, 1.6, fw), uFly));
-        g = max(g, uFly * max(ln(q.x, 25.0), ln(q.y, 25.0)) * 0.8 * (1.0 - smoothstep(1.5, 6.0, fw)));
-        float r = length(w.xz - uC); g *= uA * (1.0 - smoothstep(mix(7.0, 30.0, uFly), mix(17.0, 130.0, uFly), r));
+        g = max(g, uFly * max(ln(q.x, 25.0), ln(q.y, 25.0)) * 0.95 * (1.0 - smoothstep(1.5, 6.0, fw)));
+        float r = length(w.xz - uC); g *= uA * (1.0 - smoothstep(mix(7.0, 30.0 + uUp * 2.0, uFly), mix(17.0, 150.0 + uUp * 8.0, uFly), r));
         if (uFly > 0.0) { // the landing pad: a ring and an H, nose along -x
           float rr = length(w.xz); float d = min(abs(rr - 9.6) - 0.16, abs(rr - 4.4) - 0.07);
           d = min(d, min(min(bx(w.xz, vec2(0.0, 1.5), vec2(2.3, 0.26)), bx(w.xz, vec2(0.0, -1.5), vec2(2.3, 0.26))), bx(w.xz, vec2(0.0), vec2(0.26, 1.5))));
-          g = max(g, uFly * 0.95 * (1.0 - smoothstep(-0.5 * fw, fw, d)) * (1.0 - smoothstep(60.0, 140.0, r))); }
+          g = max(g, uFly * 0.95 * (1.0 - smoothstep(-0.5 * fw, fw, d)) * (1.0 - smoothstep(60.0, 140.0 + uUp * 8.0, r))); }
         gl_FragColor = vec4(mix(uBg, uInk, g), 1.0); }`,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), floorMat);
@@ -119,7 +119,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     const fly = view.fly || 0; const hd = (fly ? f.yaw : 0) * Math.PI / 180; const ox = cam.t[0] - 4.96; const oz = cam.t[2];
     // in Fly mode the cameras turn with the aircraft's heading
     c.set(ox * Math.cos(hd) + oz * Math.sin(hd) + f.x * k, cam.t[1] + f.y * k, -ox * Math.sin(hd) + oz * Math.cos(hd) + f.z * k);
-    camera.fov = cam.fov ?? 26;
+    camera.fov = cam.fov ?? 26; camera.near = fly ? 0.8 : 0.3; camera.far = fly ? 1100 : 160;
     camera.position.set(c.x - Math.cos(az) * Math.cos(el) * cam.d, c.y + Math.sin(el) * cam.d, c.z + Math.sin(az) * Math.cos(el) * cam.d);
     if (cam.floorClamp !== false && camera.position.y < 0.12) camera.position.y = 0.12;
     camera.lookAt(c);
@@ -135,7 +135,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     const s = sun.shadow.camera;
     if (s.right !== ext) { Object.assign(s, {left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 60}); s.updateProjectionMatrix(); }
     const far = fly ? 60 + f.y * 1.4 : 60; if (Math.abs(s.far - far) > 4 || (!fly && s.far !== 60)) { s.far = far; s.updateProjectionMatrix(); }
-    floorMat.uniforms.uFly.value = fly; floorMat.uniforms.uC.value.set(fly ? f.x : 0, fly ? f.z : 0); floor.position.set(fly ? f.x : 0, 0, fly ? f.z : 0);
+    floorMat.uniforms.uFly.value = fly; floorMat.uniforms.uUp.value = fly ? f.y : 0; floor.scale.setScalar(fly ? 6 : 1); floorMat.uniforms.uC.value.set(fly ? f.x : 0, fly ? f.z : 0); floor.position.set(fly ? f.x : 0, 0, fly ? f.z : 0);
     // the shadow lands along the sun's rays, so the light looks at the aircraft itself and the catcher slides under it
     shade.position.set(fly ? f.x - (f.y * SUN.x) / SUN.y : 0, 0, fly ? f.z - (f.y * SUN.z) / SUN.y : 0);
     sun.target.position.set(f.x + 1, fly ? f.y + 1 : Math.min(f.y, 6) * 0.5 + 1, f.z);

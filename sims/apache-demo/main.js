@@ -359,7 +359,7 @@ const frame = (now) => {
   for (const k in val.open) glide(val.open, k, sys === k ? 1 : 0, dt, sys === k ? 1.05 : 0.6);
   explode = val.explode;
   const want = flying ? FLY_SCALE : sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
-  for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
+  if (!LIVE.still) for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
   if (flying) m.disc = {a: ph.rotor, f: flying === 2 ? pilot.s.tf : 0, r: flying === 2 ? pilot.s.tr : 0};
   near(val, 'fly', flying ? 1 : 0, 0.35);
   const look = sys === 'nose' ? 1 : 0.25; near(slew, 'az', look * 26 * Math.sin(T * 0.8), 0.4); near(slew, 'el', look * 9 * Math.sin(T * 0.55 + 1), 0.4);
@@ -403,5 +403,5 @@ await ready;
   while (!done) { const p = programs(); const n = p.filter((q) => q.isReady?.() ?? true).length; step(0.45 + 0.5 * (p.length ? n / p.length : 0)); await Promise.race([warming, new Promise((r) => setTimeout(r, 60))]); }
   step(0.97);
 }
+window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot};
 last = performance.now(); requestAnimationFrame(frame);
-window.LIVE = {st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, pilot};

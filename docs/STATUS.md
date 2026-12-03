@@ -24,6 +24,40 @@ fps while the tour runs, AMD Radeon integrated graphics, Edge (screen limit 144)
 
 Last run's table was lower because Playwright's headless browser is capped at 60.
 
+### Phase 2, flight model: done, all checks pass
+- `sims/apache-shared/flight.js` is one pure function, `step(state, controls, dt)`. Sources and checks: `docs/SPEC.md` section 8. Test: `node sims/tests/flight.test.mjs`. Trace of the scripted flight: `docs/flight-trace.csv`.
+- Inertia, damping, control power and control positions come from NASA's AH-64 flight-test reports.
+
+| Scripted flight, Assist, wind on | Result |
+|---|---|
+| Spool-up to 99% | 9.3 s (closed-form answer 8.8 s) |
+| Lift to a 10 ft hover, 15 s hold | 10.6 to 11.2 ft, drift 0.35 x 0.34 m |
+| 360° pedal turn | 0.5 m off the spot |
+| 60 kt, banked turn, slow to a hover | pass |
+| Landing | touchdown at 0.4 m/s |
+
+| Physics against published numbers | Model | Published |
+|---|---|---|
+| Hover collective | 61.9% | 63% |
+| Collective at 60 kt | 45.7% | about 45% |
+| Yaw after 2 s, pedals centred | 22°/s | 24°/s |
+| Nose at 60 kt | 0.4° down | 1.9° up, **2.3° off** |
+
+Decisions: the Apache has wheels, not skids, so contact is three wheels with brakes on. On the ground the collective stays down until 90% rotor speed. Start-up torque is invented, so it takes 9 s like the Start-up button. Assist is our own simple system, not the aircraft's.
+
+### Phase 3, Fly mode: done
+- "Fly" button beside the tour. Lever, cyclic pad, pedals, engine switch, Assist or Raw, Thermal. Mouse, touch, keyboard and gamepad; all in the Controls card.
+- Instruments, the drivetrain drawing and the thermal view read the flight model.
+- The rotor is drawn at 1/10 speed (printed) with a blur behind each blade that grows with rotor speed. The disc leans with the cyclic.
+- The tour ends with a flight: start-up, lift off, hover, settle back, then back to the study.
+- Decisions: a hollow ring on the stick and pedals shows where Assist holds them. While the engines run, the page waits 75 s of quiet before the tour takes over, not 25 s. Nothing to do with weapons exists in Fly mode.
+
+### Phase 4, tests on the integrated GPU: done, local and live
+- `smoke`, `fly` (new: the flight script through the page's own controls) and `callouts` pass at 1600x900 and 390x844, on the live URL too: `sh sims/tests/live.sh`.
+- Fly mode runs at 136 fps (1600x900) and 144 fps (390x844) on the automatic step, target 45. In software rendering it runs at 40.
+- One smoke check, "view top", failed once on the live page (19.4, needed 19.8). The cause was the test: its baseline included blades passing the camera. The blades now stand still while pictures are compared; the baseline fell from 14 to 6 and every check got stricter.
+- The front outline check now uses only the AH-64D photo (0.910). The AH-64A drawing is used for the side view (0.910).
+
 ## Earlier runs
 
 ## Report, overnight run of 2026-12-02 (22:23 to 23:55)

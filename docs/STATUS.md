@@ -1,5 +1,10 @@
 # Status
 
+## Run of 2026-12-03, final audit
+Report only, no code changed. 45 findings, ranked, with the 5 best changes at the top: `docs/AUDIT.md`.
+All existing tests pass live on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`.
+Two points need a decision from ED: findings 1 and 2, both about the Git history.
+
 ## Run of 2026-12-03, release v1.5.1 (housekeeping)
 1. No Army manual is cited any more: the autorotation numbers (70 kt, flare from 113 ft) and the 93% low-rotor limit have no open source, so they stay as numbers marked approx. in `docs/SPEC.md`, the README and `flight.js`; CLAUDE.md says "Never cite Army manuals; open sources only".
 2. The page's HTML fell from 989 KB to 27 KB: script, sound engine and fonts are files in `app/`, loaded after the first paint (the sound and the textured ground were only 3 and 11 KB; three.js and the fonts were the weight), the preview card tags are unchanged, and `file://` no longer works, so the tests start a local server.

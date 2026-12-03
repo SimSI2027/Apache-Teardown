@@ -19,51 +19,51 @@ One line per finding: `[x]` fixed, with the commit and the evidence.
 
 | ID | Finding | Fixed | Commit | Evidence |
 |---|---|---|---|---|
-| A01 | Privacy: one word and one path | [ ] | | |
-| A02 | An Army manual is still cited and linked in the history and the v1.5 tag | [ ] | | |
-| A03 | The tour starts while the Controls card or the setup panel is open | [ ] | | |
-| A04 | A key can stick with Ctrl | [ ] | | |
-| A05 | One tap of E, next to W, stops both engines in the air | [ ] | | |
-| A06 | "Isolate" and "Alone" for Engines hide the compressor and the turbine wheels | [ ] | | |
-| A07 | Phone held sideways: panels run off | [ ] | | |
-| A08 | Without WebGL the page stays on "Building the aircraft" for ever | [ ] | | |
-| A09 | Licence texts of three.js and the fonts | [ ] | | |
-| A10 | Nose sensors look like toys | [ ] | | |
-| A11 | Cockpit: tubes and milky panes | [ ] | | |
-| A12 | Pilot camera: blank panel | [ ] | | |
-| A13 | Explode stays inside the hull outline | [ ] | | |
-| A14 | Side, Top and Rear also put the tail behind the right-hand panels | [ ] | | |
-| A15 | Drivetrain view cuts the gearbox off | [ ] | | |
-| A16 | Night sensor behind the Fly button | [ ] | | |
-| A17 | The skin is a little too brown | [ ] | | |
-| A18 | Thermal: windows stay blue | [ ] | | |
-| A19 | The first second is nearly empty | [ ] | | |
-| A20 | Roll is 56% too sharp | [ ] | | |
-| A21 | Ground effect is half as strong as the formula in SPEC | [ ] | | |
-| A22 | The Torque gauge shows power | [ ] | | |
-| A23 | Nothing between Assist and Raw | [ ] | | |
-| A24 | No trim | [ ] | | |
-| A25 | A hover left alone for 75 s is ended by the tour, without a warning | [ ] | | |
-| A26 | First flight: no hint | [ ] | | |
-| A27 | 1366x641 (a small laptop) | [ ] | | |
-| A28 | Fly keys follow the letter, not the place | [ ] | | |
-| A29 | "Reduce motion" is ignored | [ ] | | |
-| A30 | If the browser drops and restores the graphics, the aircraft comes back almost black | [ ] | | |
-| A31 | Tablets get the keyboard list in the Controls card, not the touch one | [ ] | | |
-| A32 | 390x844 in Fly mode: title covered | [ ] | | |
-| A33 | `node gpu.mjs --setup` fails | [ ] | | |
-| A34 | Button outlines have 1.4:1 contrast and the drawing's orange 2.8:1 | [ ] | | |
-| A35 | The 3D picture has no name for screen readers, and the page has no main region | [ ] | | |
-| A36 | Tab can leave the open setup panel | [ ] | | |
-| A37 | Phones with a notch or home bar | [ ] | | |
-| A38 | Drift is in m/s, everything else in knots and feet | [ ] | | |
-| A39 | Far from the pad, nothing shows the way back | [ ] | | |
-| A40 | With a throttle plugged in, "Move the throttle to 63%" never goes away, even when flying b | [ ] | | |
-| A41 | Raw has none of the real cross-effects between pitch and roll [TM108863, table 5] | [ ] | | |
-| A42 | The README does not credit the cutaway drawing used for measuring (Mike Badrocke, AIR Inte | [ ] | | |
-| A43 | The README does not mention the 75 s wait in Fly mode | [ ] | | |
-| A44 | The repo has no licence of its own | [ ] | | |
-| A45 | 780 KB of keyboard and room recordings are never used | [ ] | | |
+| A01 | Privacy: one word and one path | [x] | `4de285f` | `privacy.mjs`: 0 hits in files, history and the new remote |
+| A02 | An Army manual is still cited and linked in the history and the v1.5 tag | [x] | `4de285f` | `privacy.mjs`: 0 hits; history rewritten, tags moved, releases made again |
+| A03 | The tour starts while the Controls card or the setup panel is open | [x] | `35e9c3b` | `care.mjs`: tour stays away from the card, the setup panel and Fly mode |
+| A04 | A key can stick with Ctrl | [x] | `35e9c3b` | `care.mjs`: W then Ctrl, nothing sticks |
+| A05 | One tap of E, next to W, stops both engines in the air | [x] | `35e9c3b` | `care.mjs`: one tap keeps the engines running; holding stops them |
+| A06 | "Isolate" and "Alone" for Engines hide the compressor and the turbine wheels | [x] | `35e9c3b` | `care.mjs`: engines, Isolate and Alone, compressor and turbine wheels are there |
+| A07 | Phone held sideways: panels run off | [x] | `35e9c3b` | `layout.mjs`: 640x360, 667x375, 844x390, 932x430 clean |
+| A08 | Without WebGL the page stays on "Building the aircraft" for ever | [x] | `35e9c3b` | `care.mjs`: without WebGL the page says so |
+| A09 | Licence texts of three.js and the fonts | [x] | `35e9c3b` | `care.mjs`: licence texts ship with the page (`app/licences.txt`) |
+| A10 | Nose sensors look like toys | [x] | `35e9c3b` | rebuilt from the photos: `review/roundp6/stack.jpg` |
+| A11 | Cockpit: tubes and milky panes | [x] | `35e9c3b` | black interior, seats visible: `review/tmp/sy_2.png` |
+| A12 | Pilot camera: blank panel | [x] | `35e9c3b` | two displays lit from the model: `fly.mjs`, pilot camera |
+| A13 | Explode stays inside the hull outline | [x] | `35e9c3b` | every system on its own path: `review/tmp/film2.png`, 15 to 17 s |
+| A14 | Side, Top and Rear also put the tail behind the right-hand panels | [x] | `35e9c3b` | `layout.mjs`: no view puts the aircraft behind a panel, 18 sizes |
+| A15 | Drivetrain view cuts the gearbox off | [x] | `35e9c3b` | `callouts.mjs`: 4 labels; `review/tmp/dr_0.png` |
+| A16 | Night sensor behind the Fly button | [x] | `35e9c3b` | sensor clear of the Fly button: `review/tmp/sy_0.png` |
+| A17 | The skin is a little too brown | [x] | `35e9c3b` | saturation 0.112 to 0.132 (photos 0.11 to 0.13) |
+| A18 | Thermal: windows stay blue | [x] | `35e9c3b` | grey windows: `review/tmp/sy_4.png` |
+| A19 | The first second is nearly empty | [x] | `35e9c3b` | aircraft fills a third of the width at 0.5 s: `review/tmp/first_500.png` |
+| A20 | Roll is 56% too sharp | [x] | `35e9c3b` | `flight.test.mjs`: 12.99 against 12.98 degrees per second |
+| A21 | Ground effect is half as strong as the formula in SPEC | [x] | `35e9c3b` | `flight.test.mjs`: 0.842, 0.907, 0.959, the same as the formula |
+| A22 | The Torque gauge shows power | [x] | `35e9c3b` | `flight.test.mjs`: 36.5% torque 3 s into the start-up |
+| A23 | Nothing between Assist and Raw | [x] | `35e9c3b` | `flight.test.mjs`: Damped takes the swing out; `care.mjs`: three modes |
+| A24 | No trim | [x] | `35e9c3b` | `care.mjs`: T holds the stick where it was |
+| A25 | A hover left alone for 75 s is ended by the tour, without a warning | [x] | `35e9c3b` | `care.mjs`: tour stays away in Fly mode |
+| A26 | First flight: no hint | [x] | `35e9c3b` | `care.mjs`: first flight, 9 checks |
+| A27 | 1366x641 (a small laptop) | [x] | `35e9c3b` | `layout.mjs`: 1366x641 clean |
+| A28 | Fly keys follow the letter, not the place | [x] | `35e9c3b` | `care.mjs`: keys work by place, not by letter |
+| A29 | "Reduce motion" is ignored | [x] | `35e9c3b` | `care.mjs`: reduced motion, no fly-in and no tour |
+| A30 | If the browser drops and restores the graphics, the aircraft comes back almost black | [x] | `35e9c3b` | `care.mjs`: lost and restored graphics, the same picture |
+| A31 | Tablets get the keyboard list in the Controls card, not the touch one | [x] | `35e9c3b` | `layout.mjs` as an iPad; the card follows `pointer: coarse` |
+| A32 | 390x844 in Fly mode: title covered | [x] | `35e9c3b` | `layout.mjs`: 390x844 clean |
+| A33 | `node gpu.mjs --setup` fails | [x] | `35e9c3b` | `node gpu.mjs --setup` runs and both chips answer |
+| A34 | Button outlines have 1.4:1 contrast and the drawing's orange 2.8:1 | [x] | `35e9c3b` | outlines and the drawing's orange 3:1 or more |
+| A35 | The 3D picture has no name for screen readers, and the page has no main region | [x] | `35e9c3b` | label on the picture, `<main>` in the page |
+| A36 | Tab can leave the open setup panel | [x] | `35e9c3b` | `care.mjs`: Tab stays in the setup panel |
+| A37 | Phones with a notch or home bar | [x] | `35e9c3b` | `env(safe-area-inset-*)` in `style.css`; needs a real phone to prove |
+| A38 | Drift is in m/s, everything else in knots and feet | [x] | `35e9c3b` | drift in knots |
+| A39 | Far from the pad, nothing shows the way back | [x] | `35e9c3b` | `care.mjs`: the way back to the pad |
+| A40 | With a throttle plugged in, "Move the throttle to 63%" never goes away, even when flying b | [x] | `35e9c3b` | the note goes away after 10 s |
+| A41 | Raw has none of the real cross-effects between pitch and roll [TM108863, table 5] | [x] | `35e9c3b` | both largest cross-effects in `flight.js` (`Lq`, `Mp`) |
+| A42 | The README does not credit the cutaway drawing used for measuring (Mike Badrocke, AIR Inte | [x] | `35e9c3b` | README, Credits |
+| A43 | The README does not mention the 75 s wait in Fly mode | [x] | `35e9c3b` | the 75 s wait is gone; README says when the tour starts |
+| A44 | The repo has no licence of its own | [x] | `35e9c3b` | `LICENSE`, MIT |
+| A45 | 780 KB of keyboard and room recordings are never used | [x] | `35e9c3b` | 12 files deleted |
 
 ## Must fix
 

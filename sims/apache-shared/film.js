@@ -26,7 +26,7 @@ const CAM = {
   hero: (u) => [2 + 5 * u, 1.5, 11.6, 4.9, 2.4, 0, 37],
 };
 const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}
-.f{position:absolute}.bk{left:22px;top:20px;width:262px;height:206px;background:rgba(241,242,240,.86);border-radius:2px}.bs div.on{z-index:1}.ttl{left:44px;top:32px;font-size:20px;font-weight:650}.num{left:41px;top:52px;font-size:104px;line-height:1.08;font-weight:560;letter-spacing:-.05em}.unit{left:44px;top:166px;font-size:17px;color:#5b615d;line-height:1.4}
+.f{position:absolute}.bk{left:22px;top:20px;width:302px;height:206px;background:rgba(241,242,240,.86);border-radius:2px}.bs div.on{z-index:1}.ttl{left:44px;top:32px;font-size:20px;font-weight:650}.num{left:41px;top:52px;font-size:104px;line-height:1.08;font-weight:560;letter-spacing:-.05em}.unit{left:44px;top:166px;font-size:17px;color:#5b615d;line-height:1.4}
 .bs{right:44px;top:34px;width:212px}.bs div{height:42px;line-height:40px;border:1px solid #cfd2cd;border-radius:3px;padding:0 15px;margin-bottom:8px;font-size:16px;font-weight:500;background:rgba(241,242,240,.88)}.bs div.on{background:#1b1e1c;color:#f1f2f0;border-color:#1b1e1c}
 .ft{left:34px;bottom:22px;padding:4px 10px;background:rgba(241,242,240,.86);font-size:15px;color:#5b615d}.nt{left:0;top:0;font-size:19px;font-weight:620;line-height:1.28;white-space:nowrap;background:rgba(241,242,240,.9);padding:4px 9px;border-radius:2px}.nt small{display:block;font-size:15px;font-weight:400;color:#5b615d}
 svg.ln{left:0;top:0;width:100%;height:100%;overflow:visible}svg.ln line{stroke:#1b1e1c;stroke-width:1.2}svg.ln circle{fill:#1b1e1c}.cu{left:0;top:0;width:34px;height:34px}.rg{left:-26px;top:-26px;width:52px;height:52px;border:2.5px solid #ff5a1f;border-radius:50%}`;
@@ -94,6 +94,8 @@ export function filmSim(TL) {
     });
     const resize = () => st.resize(innerWidth, innerHeight, devicePixelRatio || 1);
     resize();
+    // each label keeps the side it has while its part hangs open, so it never jumps across when the turret slews
+    let learn = null; let ready = false;
     const labels = (t) => {
       const W = innerWidth; const H = innerHeight;
       for (const a in NS) {
@@ -107,14 +109,16 @@ export function filmSim(TL) {
           const y = Math.max(36, Math.min(...on.map((n) => n.q[1])) - SYS[a].row - 20); let x = 290;
           on.forEach((n, i) => { const room = on.slice(i).reduce((s, b) => s + b.w + 16, 0); const X = clamp(n.q[0] - n.w / 2, x, Math.max(x, W - 270 - room)); x = X + n.w + 16; put(n, X, y, clamp(n.q[0], X + 10, X + n.w - 10), y + n.h); });
         } else for (const side of [0, 1]) {
-          const c = on.filter((_, i) => (i < Math.ceil(on.length / 2) ? 0 : 1) === side).sort((x, y) => x.q[1] - y.q[1]); let y = 210;
+          if (learn === a) on.forEach((n, i) => { n.side = i < Math.ceil(on.length / 2) ? 0 : 1; });
+          const c = on.filter((n) => n.side === side).sort((x, y) => x.q[1] - y.q[1]); let y = 210;
           for (const n of c) { const Y = Math.max(y, Math.min(H - 110, n.q[1] - n.h - 40)); y = Y + n.h + 16; const X = side ? Math.min(W - 270 - n.w, n.q[0] + 190) : Math.max(60, n.q[0] - 190 - n.w); put(n, X, Y, side ? X : X + n.w, Y + n.h / 2); }
         }
       }
     };
-    return {
+    const api = {
       resize,
       render(t) {
+        if (!ready) { ready = true; for (const a in NS) { learn = a; api.render(F.at(a) + 1.65); } learn = null; }
         const f = F.flightAt(t); const ex = F.explodeAt(t); const [az, el, d, tx, ty, tz, fov] = F.camAt(t);
         const c = F.clk(t); const ph = {}; const P0 = {rotor: 1.43, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0};
         for (const k in P0) ph[k] = P0[k] + (F.m[k] / 60) * TAU * c;
@@ -142,6 +146,7 @@ export function filmSim(TL) {
         return {};
       },
     };
+    return api;
   };
 }
 void K;

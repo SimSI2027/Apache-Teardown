@@ -188,16 +188,21 @@ export function makeMaterials({texSize = 4096} = {}) {
   const cache = new Map();
   // only the skins that open need discard: without it the GPU can skip hidden pixels
   const hook = (m, base, cls, key, lite = null) => {
-    const tag = key.split('|')[1]; const dis = !!tag && !WORKTAGS.has(tag);
+    const tag = key.split('|')[1]; const dis = !!tag && !WORKTAGS.has(tag); const wipe = tag === 'blades';
     const skin = cls === 'skin' || cls === 'store';
     m.userData.u = lite ? lite.userData.u : {uWork: {value: 0}, uDis: {value: 0}, uHeat: {value: HEAT[base] || 0}};
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, m.userData.u);
       sh.vertexShader = 'varying vec3 vRest; varying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vRN = normal;');
-      let f = (skin ? '#define SKIN\n' : '') + (lite ? '#define LITE\n' : '') + (dis ? '#define DISSOLVE\n' : '') + FRAG_PARS + sh.fragmentShader;
+      let f = (skin ? '#define SKIN\n' : '') + (lite ? '#define LITE\n' : '') + (dis ? '#define DISSOLVE\n' : '') + (wipe ? '#define WIPE\n' : '') + FRAG_PARS + sh.fragmentShader;
       f = f.replace('#include <map_fragment>', /* glsl */ `
         #ifdef DISSOLVE
+        #ifdef WIPE
+        // the rotor blades draw in from the tip to the hub
+        if (uDis > 0.001 && distance(vRest.xz, vec2(4.96, 0.0)) > mix(7.5, 1.0, uDis)) discard;
+        #else
         if (uDis > 0.001) { float n = vn(vRest * 9.0) * 0.6 + vn(vRest * 34.0) * 0.4; if (n < uDis * 1.04) discard; }
+        #endif
         #endif
         ${skin ? SKIN_MAP : lite ? '' : 'diffuseColor.rgb *= 0.9 + 0.2 * vn(vRest * 14.0);'}
         diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, uWork * 0.9);`);
@@ -208,7 +213,7 @@ export function makeMaterials({texSize = 4096} = {}) {
       f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uAccent * uWork * 0.42;');
       sh.fragmentShader = f.replace('#include <opaque_fragment>', THERMAL);
     };
-    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}`;
+    m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}${wipe ? '-wipe' : ''}`;
     return m;
   };
   /** key: 'steel', 'skin|boom' (a cut group) or 'steel|tail' (a work group): same look, its own switch. */

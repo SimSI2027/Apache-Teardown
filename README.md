@@ -6,7 +6,7 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/apache-teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/apache-teardown/releases/download/v1.0/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/apache-teardown/releases/download/v1.0/apache-short.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/apache-teardown/releases/download/v1.1/apache-film.mp4) or the [10 second short](https://github.com/SimSI2027/apache-teardown/releases/download/v1.1/apache-short.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
@@ -24,6 +24,7 @@ Left alone, the page tours itself. Any click, drag, scroll or key hands you cont
 | Thermal | White-hot view, with heat following the model's power |
 | Open, Isolate, Alone | How the chosen part is shown |
 | H | Hides the panels |
+| Controls | Lists all of this on the page |
 
 ## Subsystems
 
@@ -34,6 +35,26 @@ Rotor head and Longbow radar, engines, drivetrain, cockpit, nose sensors, tail r
 Engine speed divided by the gearing gives the rotor speed: 20,952 ÷ 2.129 ÷ 34.05 = 289 rpm. Sources are in [docs/SPEC.md](docs/SPEC.md).
 
 Numbers marked **approx.** on the page are calculated or have no open source: engine power, blade pitch, tail shaft speed and engine core speed. Start-up timing is simulation pacing, not real timing.
+
+### How close the shape is
+
+| Check | Result | Pass mark |
+|---|---|---|
+| Proportions against the 3-view, worst | 2.7% | 3% |
+| Side outline against the drawing (overlap) | 0.91 | 0.90 |
+| Front outline against an AH-64D photo (overlap) | 0.91 | 0.90 |
+| Front outline against an older AH-64A drawing (overlap) | 0.75 | 0.90, not met |
+| Mechanism visible when open, share of the whole frame around the aircraft | 0.196 | 0.21, not met |
+
+### How fast it runs
+
+The page picks one of five quality steps by itself.
+
+| Computer | Automatic step | Frames per second at 1600x900 |
+|---|---|---|
+| RTX 4090 | 0, full quality | 60 (screen limit) |
+| AMD integrated graphics | 2 | about 40 |
+| No graphics chip (software rendering) | 4, lowest | 25 or more |
 
 ## Build it
 

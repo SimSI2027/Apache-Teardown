@@ -1,5 +1,14 @@
 # Status
 
+## Close-out run, started 2026-12-03
+
+### Phase 0, privacy: done, with one step left for ED
+- The history is rewritten: 0 hits for every term in `.privacy-terms`, in all tracked files, all commits and every stored object, here and in a fresh clone of the new remote. Check: `node sims/tests/privacy.mjs [folder]`.
+- The rewrite changed 1 file of the current tree (`docs/STATUS.md`, the reworded Privacy row). All 43 commits and 7 tags are kept.
+- **`gh repo delete` was refused:** the login has no `delete_repo` right, and granting it needs ED in a browser. Decision: the old repo was renamed to `Apache-Teardown-old-history` and made private, then a new public `Apache-Teardown` was made. Nobody else can see the old history. To delete it for good: `gh auth refresh -h github.com -s delete_repo`, then `gh repo delete SimSI2027/Apache-Teardown-old-history --yes`.
+- Releases v1.0 to v1.5.1 are back with their notes and 11 videos (same sizes). Their dates are now the day of the move.
+- Backup of both repos, the notes and the videos: folder `Apache-Teardown-backup-2026-12-03`, next to this one. It still holds the old history, so it must stay local.
+
 ## Run of 2026-12-03, final audit
 Report only, no code changed. 45 findings, ranked, with the 5 best changes at the top: `docs/AUDIT.md`.
 All existing tests pass live on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`.

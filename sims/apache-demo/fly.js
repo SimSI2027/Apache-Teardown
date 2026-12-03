@@ -1,5 +1,5 @@
 // Fly mode: the visitor's hands on the flight model. The controls here only write `hands`; flight.js does everything else.
-import {F, KT, hands, parked, place, readout, run} from '../apache-shared/flight.js';
+import {F, KT, hands, flyingState, parked, place, readout, run, washOf} from '../apache-shared/flight.js';
 import {makeInputs} from './hotas.js';
 
 const clamp = (x, a = -1, b = 1) => Math.min(b, Math.max(a, x));
@@ -46,6 +46,8 @@ export function makeFly({$, onInput, camera, look, sound}) {
     enter() { s = parked(); Object.assign(c, hands()); tour.climb = 0; for (const k in soft) soft[k] = 0; for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; letGo(); parkIt(); on = true; sync(); },
     leave() { on = false; for (const id of ['#f-note', '#f-warn']) $(id).hidden = true; },
     reset() { const p = c.power; const a = c.assist; s = p ? parked({om: F.om0, start: 1, qe: 9000, ng: F.ngIdle + 0.08}) : parked(); Object.assign(c, hands({power: p, assist: a})); letGo(); parkIt(); sync(); },
+    /** Start from a given moment of flight: what is not named is a running aircraft in trim. */
+    put(o, h = {}) { s = flyingState(o); Object.assign(c, hands({power: 1, assist: c.assist, coll: s.coll}), h); letGo(); parkIt(); sync(); },
     power() { c.power = c.power ? 0 : 1; sync(); },
     assist(v) { if (c.assist === v) return; c.assist = v; c.coll = s.coll; sync(); },
     step(dt) {
@@ -62,7 +64,7 @@ export function makeFly({$, onInput, camera, look, sound}) {
       s = run(s, c, dt);
       return s;
     },
-    place: () => place(s), read: () => readout(s),
+    wash: () => washOf(s, c.wind), place: () => place(s), read: () => readout(s),
     draw(m) {
       set('#f-nr', `${n0(m.nr)}%`); set('#f-tq', `${n0(m.torque)}% approx.`); set('#f-coll', `${n0(m.coll)}%`); set('#f-alt', `${n0(m.agl / 0.3048)} ft`);
       set('#f-vs', `${n0(Math.round((m.climb * 196.85) / 10) * 10).replace('-0', '0')} ft/min`); set('#f-air', `${n0(m.air / KT)} kt`); set('#f-hdg', `${String(n0(m.heading) % 360).padStart(3, '0')}°`);

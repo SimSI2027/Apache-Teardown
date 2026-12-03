@@ -60,6 +60,8 @@ export const parked = (o = {}) => ({
   power: 0, torque: 0, thrust: 0, ground: 1, light: 1, agl: 0, ext: 0, va: 0, warn: '', stop: '', land: 0,
   sas: {uc: 0, vc: 0, iu: 0, iv: 0, psi: 0, ir: 0, hold: null, alt: null}, lon: 0, lat: 0, pdl: 0, ...o,
 });
+/** In the air with the rotor at speed, near trim: the start of a challenge or a test. */
+export const flyingState = (o = {}) => parked({om: F.om0, start: 1, qe: 45000, ng: 0.85, ground: 0, light: 0, h: F.cgH + F.strut + (o.agl ?? 15), agl: 15, coll: 62, collL: 62, lam: 0.057, th: F.attHover, tf: 0, ped: F.pedalHover / F.pedalIn, thrust: K.weight, mq: qHover, tail: tail0(), ph: -3 * D, ...o, sas: {...parked().sas, ic: o.coll ?? 62, psi: o.psi ?? 0, ...o.sas}});
 /** Controls: coll 0..100 (Raw), climb -1..1 (Assist), lon forward +, lat right +, ped right +, all -1..1. power: engines on.
  *  lever 0..100: a real lever is on the collective, its position counts in Assist too. brk [left, right] 0..1: wheel brakes; null: parking brake on. */
 export const hands = (o = {}) => ({coll: 0, lever: null, brk: null, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, wind: 1, ...o});
@@ -252,6 +254,10 @@ export function readout(s) {
     speed: Math.hypot(s.vn, s.ve, s.vh), bank: s.ph / D, hit: s.hit, hits: s.hits,
   };
 }
+
+/** The rotor's wash on the ground, for the dust and the grass: 1 with the full weight on the rotor close to the ground, gone one and a bit rotor diameters up
+ *  (ground effect ends at about one [FAA]) or when the aircraft outruns it. v and wind in the page's axes and in north, east. */
+export const washOf = (s, wind = 1) => ({k: Math.sqrt(clamp(s.thrust / K.weight, 0, 1.6)) * (1 - smooth(0.3, 1.2, s.agl / (2 * K.R))) * (1 - smooth(7, 20, Math.hypot(s.vn, s.ve))) * smooth(0.25, 0.7, s.thrust / K.weight), t: s.t, v: [-s.vn, -s.ve], wind: windAt(s.t, 6, wind)});
 
 /** Where the 3D aircraft goes: the ground point under the mast, in the page's axes (nose towards -x, up y, port +z). */
 export function place(s) {

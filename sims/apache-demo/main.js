@@ -69,11 +69,11 @@ const st = createStage({canvas, texSize: soft || Q.get('tier') === '4' ? 1024 : 
 // ------------------------------------------------------------ quality steps
 // pr: pixel ratio. panels / shade: redrawn every n-th frame. lite: plain diffuse shaders. detail: pieces smaller than this (m) are left out.
 const TIERS = [
-  {samples: 4, ao: true, shadow: 4096, pr: 2, every: 1, shade: 1, lite: false, detail: 0, shadeBig: 0},
-  {samples: 4, ao: false, shadow: 2048, pr: 1.25, every: 2, shade: 1, lite: false, detail: 0, shadeBig: 0},
-  {samples: 2, ao: false, shadow: 1024, pr: 1, every: 2, shade: 2, lite: false, detail: 0.03, shadeBig: 0.12},
-  {samples: 0, ao: false, shadow: 1024, pr: 0.8, every: 3, shade: 3, lite: true, detail: 0.07, shadeBig: 0.3},
-  {samples: 0, ao: false, shadow: 512, pr: 0.5, every: 4, shade: 6, lite: true, detail: 0.16, shadeBig: 0.6},
+  {samples: 4, ao: true, shadow: 4096, pr: 2, every: 1, shade: 1, lite: false, detail: 0, shadeBig: 0, dust: 1},
+  {samples: 4, ao: false, shadow: 2048, pr: 1.25, every: 2, shade: 1, lite: false, detail: 0, shadeBig: 0, dust: 1},
+  {samples: 2, ao: false, shadow: 1024, pr: 1, every: 2, shade: 2, lite: false, detail: 0.03, shadeBig: 0.12, dust: 0.45},
+  {samples: 0, ao: false, shadow: 1024, pr: 0.8, every: 3, shade: 3, lite: true, detail: 0.07, shadeBig: 0.3, dust: 0},
+  {samples: 0, ao: false, shadow: 512, pr: 0.5, every: 4, shade: 6, lite: true, detail: 0.16, shadeBig: 0.6, dust: 0},
 ];
 let tier = Q.has('tier') ? Math.min(TIERS.length - 1, Number(Q.get('tier')) || 0) : soft ? TIERS.length - 1 : light ? 1 : 0;
 const lockTier = Q.has('tier');
@@ -86,7 +86,7 @@ const fit = () => {
 const applyTier = async () => {
   const want = tier; const t = TIERS[want];
   if (t.lite && !warmed) { warmed = true; await st.warmLite().catch(() => {}); if (tier !== want) return; }
-  st.setQuality({samples: t.samples, ao: t.ao, shadow: t.shadow, every: t.shade, lite: t.lite, detail: t.detail, shadeDetail: t.shadeBig}); fit();
+  st.setQuality({samples: t.samples, ao: t.ao, shadow: t.shadow, every: t.shade, lite: t.lite, detail: t.detail, shadeDetail: t.shadeBig, dust: t.dust}); fit();
 };
 let warmed = false;
 const ready = applyTier();
@@ -397,7 +397,7 @@ const frame = (now) => {
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
   const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
-  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: air || fly, solo, fly: val.fly}, shot);
+  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null}, shot);
   if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;

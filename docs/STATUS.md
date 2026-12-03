@@ -3,6 +3,7 @@
 ## Run of 2026-12-03, towards release v1.5
 - **Phase 1, controls check with ED: done.** Pedal direction, both toe brakes (1 released, -1 pressed) and LTB (throttle button 14) all match the defaults, so nothing changed. Details: `docs/HOTAS.md` section 2b.
 - **Phase 2, sound in Fly mode: done.** `sims/apache-shared/sound.js`, off until the Sound button or M. Test: `node sims/tests/sound.mjs`, all passed on the AMD chip: the beat measures 19.3 Hz at 289 rpm and 17.3 Hz at 90%, +5.4 dB from 10% to 62% collective, and the loudest case peaks at 0.83 (no clipping).
+- **Phase 3, ground cues: done.** `sims/apache-shared/ground.js`: textured airfield to a horizon, pad, strip with 100 m marks, landing spot, people, truck, hangar, trees, windsock; crisp aircraft and blade shadows; grass flow and a dust ring from the rotor wash. Test: `node sims/tests/ground.mjs`, all passed on the AMD chip. Low over the grass with dust: **79 fps** at 1600x900 and 144 fps at 390x844 on the automatic step (1). Dust is off on steps 3 and 4.
 
 ## Run of 2026-12-03, release v1.4 (HOTAS)
 Fly mode works with ED's Warthog stick, Warthog throttle and T-Rudder (probed on the live page), with a setup panel, full keyboard and measured feel; details in `docs/HOTAS.md`.

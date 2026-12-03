@@ -103,6 +103,7 @@ fps while the tour runs (`node sims/tests/weak.mjs soft` or `low`). "Software" i
 - X-ray: the aircraft used to blink away for 0.2 s, now the skin thins out. The small inside parts no longer pile up as a dark patch.
 - In the drivetrain view the main blades draw in towards the hub, because one could stop in front of the gearboxes.
 - Critic check: all tour transitions scrubbed at 0.2 s. Opening and closing now start and stop softly. Callouts are clean for all 7 subsystems at 1600x900, 1280x720 and 390x844.
+- Smoke test passes at 1600x900 and 390x844, locally and on the live URL with the final build. Callouts are clean on the live URL too.
 
 ### Phase 5, media and release: done
 - New hero still, 1200x630 card, 21 s film and 10 s short, made with the same scripts. The timelines did not change, so the v1.0 scores were reused.

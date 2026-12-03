@@ -34,7 +34,7 @@ for (const [w, h] of sizes(SIZES.length ? SIZES : ALL)) {
   const click = (q) => p.evaluate((s) => document.querySelector(s).click(), q);
   const small = lay !== 'wide';
   await p.waitForFunction(() => LIVE.T > 6.5, null, {timeout: 60000});
-  for (const v of ['hero', 'side', 'front', 'top', 'rear']) { await click(`[data-view=${v}]`); await p.waitForTimeout(2600); await look(`view-${v}`, {shot: v === 'hero' || v === 'side'}); }
+  for (const v of ['hero', 'side', 'front', 'top', 'rear']) { await click(`[data-view=${v}]`); await p.waitForTimeout(3600); await look(`view-${v}`, {shot: v === 'hero' || v === 'side'}); }
   await click('[data-view=hero]'); await p.waitForTimeout(1800);
   if (small) for (const t of ['run', 'view', 'data', 'parts']) { await click(`[data-tab=${t}]`); await p.waitForTimeout(1700); await look(`tab-${t}`, {craft: true, shot: t !== 'view'}); }
   await click('[data-sys=engines]'); await p.waitForTimeout(400); await look('part', {craft: false, shot: false}); await click('[data-sys=engines]');

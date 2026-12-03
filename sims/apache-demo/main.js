@@ -102,7 +102,7 @@ const measure = () => {
   if (size.lay === 'wide') { left('.head'); left('.data'); left('.fdata'); right('.parts'); right('.views'); right('.chal'); right('.frun'); right('.fctl'); top('.tour'); bottom('.draw'); bottom('.ctl'); bottom('.foot', 4); }
   else if (size.lay === 'side') { if (flying) { left('.fbtn'); right('.sticks'); right('.frun'); top('.fdata'); } else { top('.head', 2); top('.tour'); } right('.parts'); right('.views'); right('.data'); right('.ctl'); bottom('.foot', 4); }
   else { top('.head', 2); top('.fdata'); top('.tour'); bottom('.tabs'); }
-  if (size.lay === 'tall') { const r = box('.frun'); if (r && r.top > size.h / 2) bottom('.frun'); else top('.frun'); } if (flying) { const g = box('.guide'); if (g) o.t = Math.max(o.t, g.bottom + 8); else if (size.lay !== 'wide') o.t += 38; } // a line for messages
+  if (size.lay === 'tall') { const r = box('.frun'); if (r && r.top > size.h * 0.4) bottom('.frun'); else top('.frun'); } if (flying) { const g = box('.guide'); if (g) o.t = Math.max(o.t, g.bottom + 8); else if (size.lay !== 'wide') o.t += 38; } // a line for messages
   // a panel may leave nothing at all on the smallest screens: never less than a third of the screen
   if (o.r - o.l < size.w * 0.3) { o.l = size.w * 0.1; o.r = size.w * 0.9; } if (o.b - o.t < size.h * 0.13) { o.t = size.h * 0.2; o.b = size.h * 0.6; }
   document.body.style.setProperty('--fl', `${Math.round(o.l)}px`); document.body.style.setProperty('--fw', `${Math.round(o.r - o.l)}px`);

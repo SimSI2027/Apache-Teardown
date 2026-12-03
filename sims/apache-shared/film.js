@@ -22,7 +22,7 @@ const CAM = {
   engines: (u) => [80 + 5 * u, 10, lerp(7.0, 6.0, ss(0, 1.6, u)), 6.15, 2.3, 1.0, 34],
   drive: (u) => [124 + 6 * u, 36, lerp(9.4, 8.2, ss(0, 1.6, u)), 6.4, 2.1, 0.1, 34],
   tail: (u) => [140 - 7 * u, 3, lerp(7.0, 6.1, ss(0, 1.6, u)), 13.9, 2.55, 0.35, 34],
-  exploded: (u) => { const k = ss(2.8, 3.8, u); return [34 + 5 * u, 11, lerp(22.6, 14.5, k), 4.96, lerp(4.95, 2.9, k), 0, 36]; }, // closer again while everything goes home
+  exploded: (u) => { const k = ss(3.15, 4.1, u); return [34 + 5 * u, 11, lerp(22.6, 14.5, k), 4.96, lerp(4.95, 2.9, k), 0, 36]; }, // closer again while everything goes home
   hero: (u) => [2 + 5 * u, 1.5, 11.6, 4.9, 2.4, 0, 37],
 };
 export const CSS = `#app{font-family:Inter,sans-serif!important;color:#1b1e1c;font-variant-numeric:tabular-nums}html,body{background:#f1f2f0}

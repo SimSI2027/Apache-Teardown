@@ -20,7 +20,7 @@ for (const [w, h, touch] of sizes([[1600, 900, false], [390, 844, true]])) {
   const tap = async (sel) => { const l = p.locator(sel); if (touch) await l.tap(); else await l.click(); };
   const tab = async (k) => { if (touch) await tap(`button[data-tab=${k}]`); };
   const keep = async () => { await p.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', {key: 'Shift'}))); };
-  await p.mouse.click(w / 2, h * 0.45); await wait(100); ok('a click hands control over', !(await p.evaluate(() => LIVE.tour)));
+  await p.mouse.click(w / 2, h * 0.45); ok('a click hands control over', await p.waitForFunction(() => !LIVE.tour, null, {timeout: 1000}).then(() => true, () => false));
   const st = () => p.evaluate(() => ({sys: LIVE.sys, s: LIVE.s, x: LIVE.explode}));
   // the blades stand still while pictures are compared, so only the control under test can change them
   await p.evaluate(() => { LIVE.still = true; });

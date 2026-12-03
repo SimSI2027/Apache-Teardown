@@ -174,7 +174,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     if (detail !== undefined) craft.setDetail(detail);
     if (n !== undefined) for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); }
     if (a !== undefined) ao = a;
-    if (shadow !== undefined && sun.shadow.mapSize.x !== shadow) { sun.shadow.mapSize.set(shadow, shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    if (shadow !== undefined && sun.shadow.mapSize.x !== shadow) { sun.shadow.mapSize.set(shadow, shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; tick = 0; } // drawn again at once: WebKit refuses a frame without one
   };
   // compile the cheap shaders before switching to them, so the step down never freezes the page
   const warmLite = () => warmUp(renderer, camera, [{materials: [...new Set(craft.meshes.map((m) => craft.mats.lite(m.userData.full ?? m.userData.solid)))], target: composer.renderTarget1, lights: scene}]);

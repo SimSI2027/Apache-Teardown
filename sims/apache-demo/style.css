@@ -101,6 +101,7 @@ body[data-step=power] #f-power[aria-pressed=false],body[data-step=lever] .lever,
 .way dd{display:flex;align-items:center;gap:6px}.way svg{width:13px;height:13px;fill:var(--ink)}
 /* a small laptop: the challenge box moves beside its buttons, clear of the flight controls */
 @media (max-height:780px){body[data-lay=wide].fly .frun{top:28px;right:calc(var(--gap) + 220px)}body[data-lay=wide]:not(.fly) .views{top:360px}body[data-lay=wide] .draw{display:none}}
+@media (max-height:640px){body[data-lay=wide] .fdata dl>div{padding:4px 0}body[data-lay=wide] .fdata .drift{padding-bottom:88px}body[data-lay=wide] .drift svg{top:24px;width:86px;height:86px}body[data-lay=wide] .fbtn{gap:4px}body[data-lay=wide] .fbtn button{height:28px!important;padding:0 8px}}
 @media (max-width:1330px){body[data-lay=wide] .draw{display:none}}
 
 /* ---------------------------------------------------------------- controls setup */

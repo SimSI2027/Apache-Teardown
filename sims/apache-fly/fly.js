@@ -33,7 +33,7 @@ export function flySim(TL) {
       st.frame({m: {...m, disc: {a: r.rotor, f: s.tf, r: s.tr}}, ph: {rotor: r.rotor, tail: r.tail, tailShaft: 0, input: 0, engine: 0, core: 0}, open: {}, explode: 0, cut: 0, xray: 0, thermal: 0, work: {}, slew: {az: 10 * Math.sin(t * 1.1), el: 4 * Math.sin(t * 0.8)}, flight: f, fly: 1, wash: washOf(s, 1)},
         {t: mid, az, el, d, fov: 37, sx: 0.03, sy: -0.03});
       q('.num').textContent = n0(m.rotor); q('.unit span').textContent = `drawn at 1/${SCALE}, flight at ${rate(t).toFixed(1)}x speed`;
-      put('Rotor', `${n0(m.nr)}%`); put('Torque', `${n0(m.torque)}% approx.`); put('Collective', `${n0(m.coll)}%`); put('Height', `${n0(m.agl / 0.3048)} ft`); put('Drift', `${Math.hypot(...m.drift).toFixed(1)} m/s`); put('Heading', `${String(n0(m.heading) % 360).padStart(3, '0')}°`);
+      put('Rotor', `${n0(m.nr)}%`); put('Torque', `${n0(m.torque)}% approx.`); put('Collective', `${n0(m.coll)}%`); put('Height', `${n0(m.agl / 0.3048)} ft`); put('Drift', `${(Math.hypot(...m.drift) * 1.9438).toFixed(1)} kt`); put('Heading', `${String(n0(m.heading) % 360).padStart(3, '0')}°`);
       q('.lv b').style.bottom = `${4 + (m.coll / 100) * 98}px`; q('.lv i').style.height = `${(m.coll / 100) * 98}px`;
       q('.cy b').style.left = `${50 + 42 * clamp(s.lat, -1, 1)}%`; q('.cy b').style.top = `${50 - 42 * clamp(s.lon, -1, 1)}%`; q('.pd b').style.left = `${50 + 42 * clamp(s.pdl, -1, 1)}%`;
       const on = [...TL.script].reverse().find((e) => e.t <= t)?.act; app.querySelectorAll('.bs div').forEach((b) => b.classList.toggle('on', b.dataset.k === on));

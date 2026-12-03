@@ -27,8 +27,10 @@ Checklist, round 3: 1 partial, 2 **no** (front IoU), 3 partial, 4 yes, 5 yes, 6 
   - Final build re-measured: proportions 1.3%, side 0.912, front 0.865 (fail), mechanism 0.182 and 0.672.
   - Tour stills: `node sims/tests/tour.mjs out.jpg 1600 900 10,15,20`.
 
-## Next: Phase D, publish
-`node sims/site.mjs` writes `index.html`. Then git, repo SimSI2027/apache-teardown, Pages, live smoke test.
+- **Phase D: done.** https://simsi2027.github.io/apache-teardown/ (repo SimSI2027/apache-teardown, Pages from main, root). The smoke test passes on the live URL at both sizes. To update the page: `node sims/build.mjs apache-demo && node sims/site.mjs`, commit, push.
+
+## Next: Phase E, film and short
+`sims/apache-shared/film.js` is the one script; beats in `sims/apache-film/timeline.json` and `sims/apache-short/timeline.json`. Capture, score, mux, GitHub Release, README links.
 
 Tools: `node sims/build.mjs apache-lab`, `sims/tests/shot.mjs` (any still), `sims/tests/checks.mjs` (measured checks), `sh sims/tests/round.sh <n>` (one round).
 ED's earlier decisions are in `CLAUDE.md` (Corrections).

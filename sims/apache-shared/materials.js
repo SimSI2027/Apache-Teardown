@@ -253,7 +253,7 @@ export function makeMaterials({texSize = 4096} = {}) {
 
 /** The x-ray shell: ink at the silhouette, nearly clear face on. */
 export const ghostMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {uA: {value: 0}, uCol: {value: new THREE.Color('#3d4a52')}},
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: {uA: {value: 0}, uF: {value: 0}, uCol: {value: new THREE.Color('#3d4a52')}},
   vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalMatrix * normal; vP = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'uniform vec3 uCol; uniform float uA; varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vP))), 0.0, 1.0), 2.2); gl_FragColor = vec4(uCol, uA * (0.018 + 0.34 * f)); }',
+  fragmentShader: 'uniform vec3 uCol; uniform float uA; uniform float uF; varying vec3 vN; varying vec3 vP; void main(){ float f = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vP))), 0.0, 1.0), 2.2); gl_FragColor = vec4(mix(uCol, vec3(0.115, 0.106, 0.092), uF), mix(0.018 + 0.34 * f, 0.6, uF) * mix(uA, 1.0, uF)); }',
 });

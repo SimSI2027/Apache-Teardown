@@ -137,6 +137,8 @@ export function buildAircraft(opts = {}) {
       }
     }
     ghost.uniforms.uA.value = Math.max(v.xray || 0, sk ? 0.8 : 0);
+    // the skin thins out into the ghost instead of blinking away
+    ghost.uniforms.uF.value = sk ? 0 : clamp(1 - (v.xray || 0) * 1.15) ** 1.5;
     const f = v.flight || {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0};
     const D = Math.PI / 180;
     root.matrixAutoUpdate = false;

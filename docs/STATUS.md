@@ -1,5 +1,63 @@
 # Status
 
+## Report, run of 2026-12-03 (00:04 to about 02:10)
+
+All 6 phases are done and pushed. The page has a Fly mode, and every test passes on the AMD chip, locally and on the live page.
+
+**URLs**
+- Page: https://simsi2027.github.io/Apache-Teardown/
+- Repo: https://github.com/SimSI2027/Apache-Teardown
+- Release v1.2 (film, short, Fly clip): https://github.com/SimSI2027/Apache-Teardown/releases/tag/v1.2
+
+**What changed**
+- The repo is now called Apache-Teardown.
+- Fly mode: a flight model, controls for mouse, touch, keyboard and gamepad, instruments, a landing pad, and a flight at the end of the tour.
+- The skin is weathered to match the photo.
+- New stills, film and short, and a new 10 s Fly clip.
+
+**Not met, or worth knowing**
+- **The old Pages address gives 404.** GitHub does not redirect Pages after a rename. Links to the old lowercase address need changing.
+- Mechanism visible when open: 0.196 of the frame, target 0.21. Same as last run.
+- Flight model, weakest match: at 60 kt the nose sits 0.4° down; the published figure is 1.9° up.
+- 21 small inside parts still show through the closed skin, same as last run. The largest is 189 px in a 1600x900 frame, seen only from below the floor.
+- Software rendering at a fixed lowest step runs at 25 fps at 1600x900. Left on automatic it reaches 32.
+
+**Which chip ran**
+
+| Job | Renderer string |
+|---|---|
+| Tests | `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)` |
+| Renders and captures | `ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)` |
+
+**Frames per second on the AMD chip, while the tour runs (screen limit 144)**
+
+| Quality step | 0 | 1 | 2 | 3 | 4 | Automatic |
+|---|---|---|---|---|---|---|
+| 1600x900 | 31 | 71 | 88 | 144 | 144 | step 1, 66 fps |
+| 390x844 | 46 | 144 | 144 | 144 | 144 | step 1, 144 fps |
+
+Fly mode on the automatic step: 130 fps at 1600x900 and 144 fps at 390x844. The target was 45.
+
+**Capture speed on the RTX 4090** (60 frames at 1920x1080): 14.6 to 14.9 frames/s before, 14.5 to 15.1 after. No gain, because captures already ran on that card.
+
+**Flight tests:** all pass, both in the model and flown through the page's own controls.
+
+| Test | Result |
+|---|---|
+| Start-up to full rotor speed | 9.3 s |
+| 10 ft hover for 15 s, hands off | stays within 0.5 m |
+| 360° pedal turn | within 0.5 m of the spot |
+| Forward flight to 60 kt, then stop | pass |
+| Landing | 0.4 m/s |
+| Hover collective | 61.9%, published 63% |
+| Hover power | 1,963 hp, published 1,970 |
+
+**Decisions made for you**
+- No second repo was made to redirect the old Pages address.
+- The Apache has wheels, so the model lands on wheels, not skids.
+- Start-up is paced to 9 s like the study page. The real one takes longer.
+- The Git history was not rewritten for one harmless path from the upstream kit (phase 5).
+
 ## Run of 2026-12-03 (started 00:04)
 
 ### Phase 0, rename: done
@@ -74,6 +132,19 @@ Decisions: the Apache has wheels, not skids, so contact is three wheels with bra
 - Release v1.2 is out with 3 videos. All links answer.
 - Privacy audit again: all 20 commits are ED with the noreply email. Tracked files, whole history, commit messages, release notes, live page, pictures and the videos of all 3 releases: 0 hits for real names, personal emails or the machine name.
 - The audit found one Windows user path in `sfx/synth.py`. It came with the upstream kit and is not from this computer. It now finds ffmpeg on the PATH. The old line stays in the first commit; removing it there would need a history rewrite.
+
+### Phase 6, skin weathering: done
+- Skin wear is now measured: brightness contrast at 4 sizes on 4 matching patches, our still against `ref/ah64longbow.jpg` (`python sims/tests/wear.py <still>`).
+
+| Contrast, % | Fine | Small | Medium | Large |
+|---|---|---|---|---|
+| Photo | 5.0 | 5.4 | 5.2 | 5.3 |
+| Before | 5.0 | 4.3 | 4.4 | 5.2 |
+| After | 5.6 | 4.9 | 5.0 | 5.4 |
+
+- Added: rain streaks, dirt along the seams, stains, scuffs, and soot behind the exhausts. The colour tint is within 0.02 of the photo. Frame rate and load time did not change.
+- Checklist line 8: partial to **yes**. That grade is by eye plus the table above, on one photo. The photo still has a slight sheen on its edges that ours does not.
+- All stills and videos were rendered again with the new skin, and the v1.2 files were replaced.
 
 ## Earlier runs
 

@@ -74,17 +74,18 @@ Numbers marked **approx.** on the page are calculated or have no open source: en
 
 The page picks one of five quality steps by itself.
 
-| Graphics | Automatic step | Study, 1600x900 | Fly, 1600x900 | Fly, phone size |
+| Graphics | Automatic step | Tour, 1600x900 | Fly, 1600x900 | Fly, phone size |
 |---|---|---|---|---|
-| RTX 4090 | 0, full quality | 60 (screen limit) | 60 (screen limit) | |
-| AMD integrated graphics | 1 | 64 | 136 | 144 (screen limit) |
-| No graphics chip (software rendering) | 4, lowest | 25 or more | 40 | |
+| RTX 4090 | 0, full quality | 60 (test browser's limit) | 60 (test browser's limit) | not measured |
+| AMD integrated graphics | 1 | 66 | 130 | 144 (screen limit) |
+| No graphics chip (software rendering) | 4, lowest | 32 | 40 | not measured |
 
-Frames per second for each quality step on the integrated graphics, with the page at 1600x900:
+Frames per second at each quality step on the integrated graphics, while the tour runs:
 
-| Step | 0 | 1 | 2 |
-|---|---|---|---|
-| Frames per second | 45 | 88 | 114 |
+| Step | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| 1600x900 | 31 | 71 | 88 | 144 | 144 |
+| 390x844 | 46 | 144 | 144 | 144 | 144 |
 
 Tests run on the integrated graphics and renders on the RTX 4090. `gpu.mjs` picks the browser for each, reads back which chip really ran, and stops if it is the wrong one. On a computer with one graphics chip, set `GPU=any`.
 

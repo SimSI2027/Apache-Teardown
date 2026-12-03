@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Input probe</title>
+<style>
+:root{--ink:#1b1e1c;--soft:#5b615d;--line:#cfd2cd;--paper:#f1f2f0;--hot:#c83c06}
+body{margin:0;padding:26px 28px;background:var(--paper);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:0 0 8px}h2{font-size:14px;font-weight:650;margin:0}p{margin:0 0 4px;max-width:78ch}small{color:var(--soft);font-size:12px;overflow-wrap:anywhere}
+ol{margin:10px 0 24px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;counter-reset:n}li{counter-increment:n}li:before{content:counter(n)" ";color:var(--soft)}
+#devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:34px}
+.ax{display:grid;grid-template-columns:54px 1fr 64px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}.ax.moved{font-weight:600}
+.bar{position:relative;height:12px;background:var(--line)}.bar u{position:absolute;top:0;bottom:0;background:#aab0ab}.bar i{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--hot)}.ax span:last-child{text-align:right}
+.btns{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}.btns b{min-width:25px;text-align:center;font-weight:500;font-size:12px;border:1px solid var(--line);border-radius:3px;padding:2px 0;box-sizing:border-box}.btns .seen{border-color:var(--ink)}.btns .on{background:var(--hot);border-color:var(--hot);color:#fff}
+button{font:inherit;font-weight:600;margin-top:28px;background:var(--ink);color:var(--paper);border:0;border-radius:3px;height:36px;padding:0 16px;cursor:pointer}button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+</style>
+<h1>Input probe</h1>
+<p>Press a button on each device, then move each control fully, one at a time, and let it go back:</p>
+<ol><li>stick left, right</li><li>stick forward, back</li><li>stick twist, if it has one</li><li>throttle lever</li><li>pedals</li><li>left toe brake</li><li>right toe brake</li></ol>
+<div id="devs"><p>No device yet. Press any button on the stick or throttle.</p></div>
+<button id="done">Done</button>
+<script>
+// Every device the Gamepad API reports, live. Nothing leaves this page. The test script reads PROBE.
+const PROBE={done:false,log:[],devs:{}};const last={};let cards={};const $=(h)=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
+const tick=()=>{const t=Math.round(performance.now());for(const p of navigator.getGamepads()){if(!p||!p.connected)continue;const k=p.index;
+  if(!cards[k]||cards[k].id!==p.id){if(!Object.keys(cards).length)devs.innerHTML='';cards[k]?.el.remove();const el=$('<section><h2></h2><small></small><div class="axs"></div><div class="btns"></div></section>');
+    el.querySelector('h2').textContent=p.id.replace(/\s*\(.*/,'')||'Device';el.querySelector('small').textContent=p.id+(p.mapping?' / '+p.mapping:'');
+    p.axes.forEach((v,i)=>el.querySelector('.axs').append($(`<div class="ax"><span>Axis ${i}</span><div class="bar"><u></u><i></i></div><span></span></div>`)));p.buttons.forEach((b,i)=>el.querySelector('.btns').append($(`<b>${i}</b>`)));
+    devs.append(el);cards[k]={id:p.id,el,lo:[...p.axes],hi:[...p.axes],ax:[...el.querySelectorAll('.ax')],bt:[...el.querySelectorAll('.btns b')]};PROBE.devs[k]={id:p.id,mapping:p.mapping,axes:p.axes.length,buttons:p.buttons.length}}
+  const c=cards[k];const cl=(v)=>Math.max(0,Math.min(100,(v+1)*50));
+  p.axes.forEach((v,i)=>{c.lo[i]=Math.min(c.lo[i],v);c.hi[i]=Math.max(c.hi[i],v);const r=c.ax[i];r.querySelector('i').style.left=cl(v)+'%';const u=r.querySelector('u').style;u.left=cl(c.lo[i])+'%';u.right=100-cl(c.hi[i])+'%';r.lastChild.textContent=v.toFixed(3);r.classList.toggle('moved',c.hi[i]-c.lo[i]>.5)});
+  p.buttons.forEach((b,i)=>{c.bt[i].classList.toggle('on',b.pressed);if(b.pressed)c.bt[i].classList.add('seen')});
+  const a=p.axes.map((v)=>+v.toFixed(5));const b=p.buttons.map((x,i)=>x.pressed?i:-1).filter((i)=>i>=0);const s=JSON.stringify([a,b]);if(s!==last[k]){last[k]=s;PROBE.log.push([t,k,a,b])}}
+  requestAnimationFrame(tick)};tick();
+document.getElementById('done').onclick=(e)=>{PROBE.done=true;e.target.textContent='Thank you, you can close this window'};
+</script>

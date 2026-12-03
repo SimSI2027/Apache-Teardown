@@ -15,7 +15,7 @@ export const rendererOf = (page) => page.evaluate(() => { const g = document.cre
 /** Start the browser for a role ('test' or 'capture') and prove which chip it got. */
 export async function launch(role, opts = {}) {
   const {want, pref, ...how} = ROLES[role];
-  const b = await playwright().chromium.launch({...how, args: [...ARGS, ...(opts.args || [])]});
+  const b = await playwright().chromium.launch({...how, headless: opts.headless ?? true, args: [...ARGS, ...(opts.args || [])]});
   const p = await b.newPage(); const gpu = await rendererOf(p); await p.close();
   console.error(`gpu (${role}): ${gpu}`);
   const soft = /swiftshader|llvmpipe|basic render|no webgl/i.test(gpu);

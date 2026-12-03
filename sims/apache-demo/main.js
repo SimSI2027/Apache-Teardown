@@ -1,0 +1,312 @@
+// The Apache page. One input s drives the model, the model drives everything you see. With no input the page tours itself;
+// any click, drag, wheel or key hands control over, 25 s of quiet takes it back.
+import {warmComposer} from '../kit/warm.js';
+import {K, TIME_SCALE, state} from '../apache-shared/model.js';
+import {WORK} from '../apache-shared/aircraft.js';
+import {createStage} from '../apache-shared/stage.js';
+import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
+
+const Q = new URLSearchParams(location.search);
+const IDLE = Number(Q.get('idle') || 25);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { const u = clamp(x); return u * u * u * (u * (u * 6 - 15) + 10); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+const n0 = (x) => Math.round(x).toLocaleString('en-US');
+const $ = (s) => document.querySelector(s);
+const TAU = Math.PI * 2;
+
+const app = $('#app');
+app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"></div>
+<div id="ui">
+ <div class="head"><h1>AH-64D Apache Longbow</h1><div class="rpm"><b id="rpm">0</b><span>rpm<br>main rotor</span></div><p class="scale" id="scale"></p></div>
+ <div class="data"><dl>
+  <dt>Engine 1</dt><dd id="d-e1"></dd><div class="meter"><i id="m-e1"></i></div>
+  <dt>Engine 2</dt><dd id="d-e2"></dd><div class="meter"><i id="m-e2"></i></div>
+  <dt>Collective</dt><dd id="d-coll"></dd><div class="meter"><i id="m-coll"></i></div>
+  <dt>Blade pitch</dt><dd id="d-pitch"></dd><dt>Engine output</dt><dd id="d-eng"></dd><dt>Into transmission</dt><dd id="d-inp"></dd>
+  <dt>Tail rotor</dt><dd id="d-tail"></dd><dt>Blade tip speed</dt><dd id="d-tip"></dd></dl></div>
+ <div class="tour"><button id="tour"></button></div>
+ <div class="parts" role="group" aria-label="Subsystems">${Object.entries(SYS).map(([k, v]) => `<button data-sys="${k}" aria-pressed="false">${v.name}</button>`).join('')}
+  <div class="modes" hidden><button data-mode="open" aria-pressed="true">Open</button><button data-mode="ghost" aria-pressed="false">Isolate</button><button data-mode="hide" aria-pressed="false">Alone</button></div></div>
+ <div class="views" role="group" aria-label="Camera views">${Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
+ <div class="draw"><canvas id="draw"></canvas></div>
+ <div class="ctl"><button id="start">Start-up</button>
+  <label><span>Rotor, then collective <em id="v-s"></em></span><input id="s" type="range" min="0" max="1" step="0.001" value="1" aria-label="Rotor speed, then collective"></label>
+  <label><span>Explode <em id="v-x"></em></span><input id="explode" type="range" min="0" max="1" step="0.001" value="0" aria-label="Explode"></label>
+  <div class="tog"><button id="xray" aria-pressed="false">X-ray</button><button id="thermal" aria-pressed="false">Thermal</button></div></div>
+ <div class="tabs" role="group" aria-label="Panels"><button data-tab="parts">Parts</button><button data-tab="run">Run</button><button data-tab="view">Views</button><button data-tab="data">Data</button></div>
+ <div class="foot"><span>Unofficial study model, not affiliated with any manufacturer or the US Army.</span><span class="keys">Drag to orbit. Scroll to zoom. H hides the panels.</span></div>
+</div>
+<div id="ring"></div><svg id="cur" viewBox="0 0 26 26"><path d="M4 2l17 10-8 1.6-4 7.4z" fill="#1b1e1c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+
+const canvas = $('#gl');
+const light = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
+const st = createStage({canvas, texSize: light ? 2048 : 4096, samples: light ? 2 : 4});
+
+// ------------------------------------------------------------ quality steps
+const TIERS = [{samples: 4, ao: true, shadow: 4096, pr: 2, every: 1}, {samples: 4, ao: false, shadow: 2048, pr: 1.25, every: 2}, {samples: 2, ao: false, shadow: 1024, pr: 1, every: 2}];
+let tier = Q.has('tier') ? Number(Q.get('tier')) : light ? 1 : 0;
+const lockTier = Q.has('tier');
+const size = {w: 0, h: 0, phone: false};
+const fit = () => {
+  size.w = innerWidth; size.h = innerHeight; size.phone = innerWidth <= 760;
+  st.resize(size.w, size.h, Math.min(devicePixelRatio || 1, TIERS[tier].pr));
+};
+const applyTier = () => { const {samples, ao, shadow} = TIERS[tier]; st.setQuality({samples, ao, shadow}); fit(); };
+applyTier();
+addEventListener('resize', fit);
+
+// ------------------------------------------------------------ state
+let T = 0;
+let s = 1;
+let sAnim = null; // {from, to, t0, dur, then}
+let sys = null; let sysAt = -9; let mode = 'open'; let view = 'hero'; let viewAt = -9;
+const tog = {xray: 0, thermal: 0};
+let explode = 0; let explodeTo = 0;
+const val = {xray: 0, thermal: 0, explode: 0, open: Object.fromEntries(Object.keys(SYS).map((k) => [k, 0]))};
+const off = {az: 0, el: 0, k: 1};
+const ph = {rotor: 1.43, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0};
+const slew = {az: 0, el: 0};
+let tscale = 20;
+let running = false; // the start-up sequence
+
+const press = (el, on) => el.setAttribute('aria-pressed', String(!!on));
+const sync = () => {
+  document.querySelectorAll('[data-sys]').forEach((b) => press(b, b.dataset.sys === sys));
+  document.querySelectorAll('[data-mode]').forEach((b) => press(b, b.dataset.mode === mode));
+  document.querySelectorAll('[data-view]').forEach((b) => press(b, !sys && b.dataset.view === view));
+  document.querySelectorAll('button[data-tab]').forEach((b) => press(b, document.body.dataset.tab === b.dataset.tab));
+  $('.modes').hidden = !sys;
+  press($('#xray'), tog.xray); press($('#thermal'), tog.thermal);
+  document.body.classList.toggle('night', !!tog.thermal);
+  buildNotes();
+};
+const center = () => Object.assign(off, {az: 0, el: 0, k: 1});
+const act = {
+  sys(k) { if (sys === k) { sys = null; view = 'hero'; viewAt = T; } else { sys = k; sysAt = T; explodeTo = 0; } mode = 'open'; center(); sync(); },
+  mode(k) { mode = k; sync(); },
+  view(k) { sys = null; view = k; viewAt = T; center(); sync(); },
+  xray() { tog.xray ^= 1; if (tog.xray) { tog.thermal = 0; sys = null; } sync(); },
+  thermal() { tog.thermal ^= 1; if (tog.thermal) { tog.xray = 0; sys = null; } sync(); },
+  explode(v) { explodeTo = v; if (v > 0.02 && sys) { sys = null; sync(); } },
+  s(v) { sAnim = null; running = false; s = v; },
+  start() {
+    running = true; explodeTo = 0;
+    const up = () => (sAnim = {from: 0, to: 0.55, t0: T, dur: 9, then: () => { running = false; }});
+    if (s > 0.02) sAnim = {from: s, to: 0, t0: T, dur: 2.4, then: up}; else up();
+  },
+};
+const tab = (k) => { document.body.dataset.tab = k; sync(); };
+
+// ------------------------------------------------------------ callouts
+const svg = $('#notes');
+let notes = [];
+function buildNotes() {
+  const want = sys ? SYS[sys].notes : [];
+  if (notes.src === want) return;
+  $('#labels').innerHTML = ''; svg.innerHTML = '';
+  notes = want.map(([node, p, t, f]) => {
+    const el = document.createElement('div'); el.className = 'note'; el.innerHTML = `${t}<small></small>`; $('#labels').append(el);
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 2.5); svg.append(l, c);
+    return {node, p, f, el, l, c, w: 0, h: 0, side: 0};
+  });
+  notes.src = want;
+}
+function drawNotes(m, k) {
+  const P = size.phone;
+  const L = P ? 10 : 330; const R = P ? size.w - 10 : size.w - 250;
+  const top = P ? 120 : 110; const bot = size.h - (P ? 270 : 250);
+  const pts = [];
+  for (const n of notes) {
+    const w = st.craft.anchor(n.node, n.p); const q = w && st.project(w);
+    n.on = !!q && k > 0.01 && q[0] > 4 && q[0] < size.w - 4 && q[1] > 40 && q[1] < size.h - 60;
+    for (const e of [n.el, n.l, n.c]) e.style.opacity = n.on ? k : 0;
+    if (!n.on) continue;
+    const txt = n.f(m); if (txt !== n.txt) { n.txt = txt; n.el.lastChild.textContent = txt; n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
+    n.q = q; pts.push(n);
+  }
+  // a long subject gets its labels in a row above it, leaders straight down
+  if (!P && pts.length > 1 && SYS[sys]?.row) {
+    const o = pts.sort((a, b) => a.q[0] - b.q[0]); const y = Math.max(top - 30, Math.min(...o.map((n) => n.q[1])) - SYS[sys].row);
+    let x = L; o.forEach((n, i) => { const room = o.slice(i).reduce((a, b) => a + b.w + 14, 0); n.x = clamp(n.q[0] - n.w / 2, x, Math.max(x, R - room)); x = n.x + n.w + 14; });
+    for (const n of o) { n.el.style.transform = `translate(${n.x.toFixed(1)}px,${y.toFixed(1)}px)`; const ax = clamp(n.q[0], n.x + 8, n.x + n.w - 8); for (const [a, v] of [['x1', ax], ['y1', y + n.h], ['x2', n.q[0]], ['y2', n.q[1]]]) n.l.setAttribute(a, v); n.c.setAttribute('cx', n.q[0]); n.c.setAttribute('cy', n.q[1]); }
+    return;
+  }
+  // two columns at the edges of the free space: left of the middle goes left, and no column takes more than half + 1
+  if (!notes.sided && pts.length && k > 0.01) {
+    const o = [...pts].sort((a, b) => a.q[0] - b.q[0]); o.forEach((n, i) => { n.side = i < Math.round(o.length / 2) ? -1 : 1; }); notes.sided = true;
+  }
+  for (const n of pts) if (!n.side) n.side = pts.filter((q) => q.side < 0).length <= pts.filter((q) => q.side > 0).length ? -1 : 1;
+  for (const side of [-1, 1]) {
+    const c = pts.filter((n) => n.side === side).sort((a, b) => a.q[1] - b.q[1]);
+    // on a phone the labels stack above the part
+    let y = top; const roof = P ? Math.min(...pts.map((n) => n.q[1])) - 24 : 1e9;
+    c.forEach((n, i) => {
+      const room = c.slice(i).reduce((a, b) => a + b.h + 14, 0);
+      n.y = clamp(n.q[1] - n.h / 2 - 46, y, Math.max(y, Math.min(bot, roof) - room)); y = n.y + n.h + 14;
+      const gap = P ? 0 : 1;
+      n.x = side < 0 ? Math.max(L, gap ? Math.min(L + 60, n.q[0] - n.w - 60) : L) : Math.min(R, gap ? Math.max(R - 60, n.q[0] + n.w + 60) : R) - n.w;
+      n.el.style.transform = `translate(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px)`;
+      const ax = side < 0 ? n.x + n.w : n.x;
+      n.l.setAttribute('x1', ax); n.l.setAttribute('y1', n.y + n.h / 2); n.l.setAttribute('x2', n.q[0]); n.l.setAttribute('y2', n.q[1]);
+      n.c.setAttribute('cx', n.q[0]); n.c.setAttribute('cy', n.q[1]);
+    });
+  }
+}
+
+// ------------------------------------------------------------ the drivetrain drawing, redrawn from the model
+const dc = $('#draw'); const g = dc.getContext('2d');
+function schematic(m) {
+  const r = dc.getBoundingClientRect(); if (r.width < 20) return;
+  const pr = Math.min(2, devicePixelRatio || 1); const W = Math.round(r.width * pr); const H = Math.round(r.height * pr);
+  if (dc.width !== W || dc.height !== H) { dc.width = W; dc.height = H; }
+  const night = tog.thermal; const ink = night ? '#eef0ee' : '#1b1e1c'; const soft = night ? '#a3aaa5' : '#5b615d'; const hot = night ? '#ff8a55' : '#ff5a1f';
+  const small = r.width < 360; const k = Math.min(r.width / (small ? 250 : 520), r.height / 176) * pr;
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W / k, H / k);
+  g.font = '12px Inter, sans-serif'; g.textBaseline = 'middle';
+  const live = clamp(m.nr / 20); const load = clamp(m.torque / 100);
+  const S = small ? 0.48 : 1; const X = (x) => x * S;
+  const shaft = (x1, y1, x2, y2, a, on = 1) => {
+    g.lineCap = 'butt'; g.strokeStyle = live > 0.02 && on ? hot : soft; g.lineWidth = 2 + 4 * load * on; g.setLineDash([9, 5]); g.lineDashOffset = -((a * 14) / TAU) % 14;
+    g.beginPath(); g.moveTo(X(x1), y1); g.lineTo(X(x2), y2); g.stroke(); g.setLineDash([]);
+  };
+  const wheel = (x, y, rad, a, n) => {
+    g.strokeStyle = ink; g.lineWidth = 1.4; g.beginPath(); g.arc(X(x), y, rad, 0, TAU); g.stroke(); g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < n; i++) { const b = a + (i / n) * TAU; g.moveTo(X(x), y); g.lineTo(X(x) + Math.cos(b) * rad, y + Math.sin(b) * rad); } g.stroke();
+  };
+  const box = (x, y, w, h) => { g.fillStyle = night ? '#1c211e' : '#fff'; g.strokeStyle = ink; g.lineWidth = 1.4; g.beginPath(); g.rect(X(x) - (w * S) / 2, y - h / 2, w * S, h); g.fill(); g.stroke(); };
+  const text = (t, x, y, c = soft, al = 'center') => { if (small) return; g.fillStyle = c; g.textAlign = al; g.fillText(t, X(x), y); };
+  shaft(62, 34, 130, 34, ph.engine); shaft(62, 142, 130, 142, ph.engine); shaft(130, 34, 178, 74, ph.input); shaft(130, 142, 178, 102, ph.input);
+  shaft(200, 88, 392, 88, ph.tailShaft); shaft(392, 88, 470, 60, ph.tailShaft);
+  box(36, 34, 56, 26); box(36, 142, 56, 26); box(130, 34, 24, 24); box(130, 142, 24, 24); box(392, 88, 22, 22);
+  wheel(186, 88, small ? 24 : 34, ph.rotor, 4); wheel(472, 58, small ? 16 : 24, ph.tail, 4);
+  text('Engine 1', 36, 34, ink); text('Engine 2', 36, 142, ink);
+  text(`${n0(m.engine)}`, 92, 18); text(`${n0(m.input)}`, 172, 34, soft, 'left'); text(`Main rotor ${n0(m.rotor)}`, 186, 140, ink, 'left'); text(`Tail shaft ${n0(m.tailShaft)} approx.`, 300, 70);
+  text(`Tail rotor ${n0(m.tail)}`, 472, 98, ink); text(`${n0(m.engine)} ÷ ${K.noseGearbox.toFixed(3)} ÷ ${K.mainTransmission.toFixed(2)} = ${n0(m.rotor)} rpm`, 186, 162, soft, 'left');
+}
+
+// ------------------------------------------------------------ the tour
+const cur = $('#cur'); const ring = $('#ring');
+const AP = {on: false, t0: 0, i: 0, from: [innerWidth * 0.6, innerHeight * 0.6], pos: [innerWidth * 0.6, innerHeight * 0.6], drag: null};
+let lastInput = 0;
+const elOf = ([, a, b]) => (a === 'sys' ? $(`[data-sys=${b}]`) : a === 'explode' ? $('#explode') : a === 's' ? $('#s') : $('#' + a));
+const tabOf = ([, a]) => (a === 'sys' ? 'parts' : 'run');
+const spot = (e) => {
+  const r = elOf(e).getBoundingClientRect();
+  if (e[1] === 'explode' || e[1] === 's') { const v = e[1] === 's' ? s : explodeTo; return [r.left + 8 + (r.width - 16) * v, r.top + r.height / 2]; }
+  return [r.left + Math.min(r.width * 0.6, 120), r.top + r.height * 0.6];
+};
+const tourLabel = () => { $('#tour').textContent = AP.on ? (size.phone ? 'Take over' : 'Auto tour: click anywhere to take over') : 'Resume tour'; };
+const reset = () => { sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = {from: s, to: 1, t0: T, dur: 2.5}; sync(); };
+const startTour = () => { AP.on = true; AP.t0 = T; AP.i = 0; AP.drag = null; AP.from = [...AP.pos]; document.body.classList.remove('clean'); reset(); tourLabel(); };
+const takeOver = () => { lastInput = T; if (!AP.on) return; AP.on = false; AP.drag = null; tourLabel(); };
+function tour() {
+  let c = T - AP.t0;
+  if (c > TOUR_END) { startTour(); c = 0; }
+  const e = TOUR[AP.i];
+  if (e) {
+    if (size.phone && document.body.dataset.tab !== tabOf(e) && c > e[0] - 1.2) tab(tabOf(e));
+    if (c > e[0] - 0.85) { const q = spot(e); const k = ease((c - e[0] + 0.85) / 0.75); if (!AP.go) { AP.go = [...AP.pos]; } AP.pos = [lerp(AP.go[0], q[0], k), lerp(AP.go[1], q[1], k)]; }
+    if (c >= e[0]) {
+      const p = spot(e); AP.go = null; AP.ring = T; AP.rp = p; ring.style.translate = `${p[0]}px ${p[1]}px`;
+      if (e[1] === 'explode' || e[1] === 's') AP.drag = {k: e[1], from: e[1] === 's' ? s : explodeTo, to: e[2], t0: T, dur: 1.8}; else act[e[1]](e[2]);
+      AP.i++;
+    }
+  }
+  if (AP.drag) { const d = AP.drag; const v = lerp(d.from, d.to, ease((T - d.t0) / d.dur)); act[d.k](v); AP.pos = spot([0, d.k]); if (T - d.t0 > d.dur) AP.drag = null; }
+}
+
+// ------------------------------------------------------------ the visitor
+addEventListener('pointerdown', (e) => { if (e.isTrusted && e.target.id !== 'tour') takeOver(); }, true);
+$('#tour').addEventListener('click', () => { if (AP.on) takeOver(); else startTour(); });
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  lastInput = T; takeOver();
+  if (b.dataset.sys) act.sys(b.dataset.sys); else if (b.dataset.mode) act.mode(b.dataset.mode); else if (b.dataset.view) act.view(b.dataset.view);
+  else if (b.dataset.tab) tab(b.dataset.tab); else if (['xray', 'thermal', 'start'].includes(b.id)) act[b.id]();
+});
+$('#tour').addEventListener('click', (e) => e.stopPropagation(), true);
+$('#s').addEventListener('input', (e) => { takeOver(); act.s(Number(e.target.value)); });
+$('#explode').addEventListener('input', (e) => { takeOver(); act.explode(Number(e.target.value)); });
+addEventListener('keydown', (e) => { takeOver(); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
+const ptr = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
+canvas.addEventListener('pointermove', (e) => {
+  const p = ptr.get(e.pointerId); if (!p) return; lastInput = T;
+  if (ptr.size === 1) { off.az -= (e.clientX - p[0]) * 0.28; off.el = clamp(off.el + (e.clientY - p[1]) * 0.2, -40, 80); }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) off.k = clamp(off.k * (pinch / d), 0.4, 2.4); pinch = d; }
+});
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, (e) => { ptr.delete(e.pointerId); pinch = 0; canvas.classList.remove('drag'); });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); takeOver(); off.k = clamp(off.k * Math.exp(e.deltaY * 0.0012), 0.4, 2.4); }, {passive: false});
+
+// ------------------------------------------------------------ the frame
+const INTRO = 5.2;
+const cam = {t: [...VIEWS.hero.t], az: 37, el: 3, d: 15.5, fov: 34, vel: {}};
+const smooth = (o, k, to, dt, time) => { const w = 2 / time; const x = w * dt; const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x); const c = o[k] - to; const v = cam.vel; const id = k + (o === cam ? '' : 't'); const tmp = ((v[id] || 0) + w * c) * dt; v[id] = ((v[id] || 0) - w * tmp) * e; o[k] = to + (c + tmp) * e; };
+const perf = {n: 0, sum: 0, slow: 0, age: 0, fps: 0};
+let last = performance.now(); let frames = 0; let tourDue = INTRO + 0.6;
+const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+const panels = (m) => {
+  set('#rpm', n0(m.rotor)); set('#scale', running ? 'Start-up, simulation pacing' : `Rotor drawn at 1/${Math.round(tscale)} speed`);
+  if (running) set('#scale', `Start-up, simulation pacing. Drawn at 1/${Math.round(tscale)} speed`);
+  const e = `${n0(m.perEngine)} hp approx.`; set('#d-e1', e); set('#d-e2', e); set('#d-coll', `${n0(m.coll)}%`); set('#d-pitch', `${m.pitch.toFixed(1)}° approx.`);
+  set('#d-eng', `${n0(m.engine)} rpm`); set('#d-inp', `${n0(m.input)} rpm`); set('#d-tail', `${n0(m.tail)} rpm`); set('#d-tip', `${n0(m.tip)} m/s`);
+  for (const id of ['#m-e1', '#m-e2']) $(id).style.width = `${clamp(m.torque / 100) * 100}%`; $('#m-coll').style.width = `${m.coll}%`;
+  set('#v-s', s <= 0.55 ? `${n0(m.nr)}% rpm` : `${n0(m.coll)}%`); set('#v-x', `${n0(explodeTo * 100)}%`);
+  if (document.activeElement !== $('#s') || sAnim || AP.on) $('#s').value = s; $('#explode').value = explodeTo;
+  schematic(m);
+};
+const frame = (now) => {
+  const dt = clamp((now - last) / 1000, 0, 0.1); last = now; T += dt; frames++;
+  perf.age += dt; perf.sum += dt; perf.n++;
+  if (perf.sum >= 0.5) {
+    perf.fps = perf.n / perf.sum;
+    if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1) { perf.slow = perf.fps < 45 ? perf.slow + 1 : 0; if (perf.slow >= 3) { tier++; applyTier(); perf.age = perf.slow = 0; } }
+    perf.sum = perf.n = 0;
+  }
+  if (tourDue && T > tourDue) { tourDue = 0; if (!lastInput) startTour(); }
+  if (AP.on) tour(); else if (!tourDue && T - lastInput > IDLE) startTour();
+  if (sAnim) { const a = sAnim; const k = clamp((T - a.t0) / a.dur); s = lerp(a.from, a.to, a.dur > 5 ? k : ease(k)); if (k >= 1) { sAnim = null; a.then?.(); } }
+
+  const m = state(s);
+  const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
+  near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); near(val, 'explode', explodeTo, 0.18);
+  for (const k in val.open) near(val.open, k, sys === k ? 1 : 0, sys === k ? 0.45 : 0.22);
+  explode = val.explode;
+  const want = sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
+  for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
+  const look = sys === 'nose' ? 1 : 0.25; near(slew, 'az', look * 26 * Math.sin(T * 0.8), 0.4); near(slew, 'el', look * 9 * Math.sin(T * 0.55 + 1), 0.4);
+
+  // the arrival: from behind and above, flaring into the hover
+  const a = T / INTRO; const e = 1 - ease(a) ; const far = a < 1 ? Math.pow(1 - a, 2.2) * 0.6 + e * 0.4 : 0;
+  const up = clamp(m.height / 1.5);
+  const fly = {x: 46 * far, y: 9 * far + m.height + up * 0.05 * Math.sin(T * 1.1), z: -15 * far, yaw: -16 * far + up * 0.5 * Math.sin(T * 0.5), pitch: 9 * far - 11 * Math.sin(Math.PI * clamp(a)) ** 2 * (a > 0.45 ? 1 : 0.2) * (a < 1 ? 1 : 0), roll: up * 0.6 * Math.sin(T * 0.8) + 12 * Math.sin(Math.PI * clamp(a)) * (a < 1 ? 1 : 0)};
+
+  const V = sys ? SYS[sys].cam : VIEWS[view];
+  const since = T - (sys ? sysAt : viewAt);
+  const portrait = clamp(1.5 / (size.w / size.h), 1, 3.4);
+  const wide = 1 + explode * 1.05;
+  const goal = {az: V.az + off.az + (sys ? 0 : explode * 13 * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9, -12, 88), d: V.d * off.k * wide * (1 - (V.push || 0) * ease(since / 4)) * (sys ? lerp(1, portrait, 0.62) : portrait * 0.82), fov: V.fov};
+  if (explode > 0.02) frame.ex ??= T; else if (frame.ex) { frame.ex = null; cam.az = V.az + wrap(cam.az - V.az); }
+  goal.az = cam.az + wrap(goal.az - cam.az);
+  const tm = sys ? 0.75 : 0.9;
+  for (const k of ['az', 'el', 'd', 'fov']) smooth(cam, k, goal[k], dt, tm);
+  for (let i = 0; i < 3; i++) smooth(cam.t, i, V.t[i] + (i === 1 ? explode * 0.9 : i === 0 ? explode * (sys ? 0 : 1.2) : 0), dt, tm);
+  const shot = {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - m.height) * 0.86, cam.t[2] - fly.z * 0.86], sx: size.phone ? 0 : 0.02, sy: size.phone ? (sys ? -0.02 : -0.08) : -0.055};
+  const work = {};
+  if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
+  const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
+  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: fly, solo}, shot);
+  if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
+  if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
+  cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;
+  const rk = (T - (AP.ring ?? -9)) / 0.5; ring.style.opacity = rk < 1 ? 1 - rk : 0; ring.style.scale = String(0.4 + Math.min(1, rk) * 0.8);
+  if (!window.SIM_SHOWN) { window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); }
+  requestAnimationFrame(frame);
+};
+document.body.dataset.tab = 'parts';
+tourLabel(); sync();
+warmComposer(st.renderer, st.composer, st.scene, st.camera).then(() => { last = performance.now(); requestAnimationFrame(frame); });
+window.LIVE = {st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }};

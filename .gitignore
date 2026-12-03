@@ -1,0 +1,10 @@
+node_modules/
+ref/
+review/
+out/
+frames/
+__pycache__/
+*.pyc
+*.mp4
+*.wav
+!sfx/samples/*.wav

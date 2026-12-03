@@ -32,17 +32,16 @@ export const ctOf = (theta) => {
 };
 export const cqOf = (ct) => 1.16e-4 + (1.475 * Math.pow(Math.max(0, ct), 1.5)) / Math.SQRT2;
 
+/** Every shaft speed (rpm) from the rotor speed as a share of 100%. */
+export const shafts = (nr) => { const engine = K.engineOut * nr; const input = engine / K.noseGearbox; const tailShaft = input / K.tailTakeoff; return {engine, input, rotor: input / K.mainTransmission, tailShaft, tail: tailShaft / K.tailGearboxes}; };
+
 /** The whole drivetrain at one value of s. Speeds in rpm, power in hp, angles in degrees. */
 export function state(s) {
   const x = clamp(s);
   const nr = smooth(x / 0.55);
   const coll = K.hoverCollective * smooth((x - 0.55) / 0.45);
   const pitch = (K.hoverPitch * coll) / K.hoverCollective;
-  const engine = K.engineOut * nr;
-  const input = engine / K.noseGearbox;
-  const rotor = input / K.mainTransmission;
-  const tailShaft = input / K.tailTakeoff;
-  const tail = tailShaft / K.tailGearboxes;
+  const {engine, input, rotor, tailShaft, tail} = shafts(nr);
   const tip = (rotor / 60) * TAU * K.R;
   const ct = ctOf((pitch * Math.PI) / 180);
   const q = K.rho * Math.PI * K.R * K.R * tip * tip;

@@ -153,6 +153,45 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; legs extend 13 cm in flight; tailplane 26° in the hover | Measured off one calibrated AH-64D front photo (500 mm lens) |
 | Rotor plane, 3.73 m | Between the AH-64A drawing (3.60) and the AH-64D photo (3.80), inside the 3% rule |
 
+## 8. The flight model
+
+`apache-shared/flight.js`: `step(state, controls, dt)` returns the next state. Pure functions, SI units, no three.js. Test: `node sims/tests/flight.test.mjs`.
+
+| What | Value | Basis |
+|---|---|---|
+| Weight | 14,667 lb | [TM4201], the same as section 3 |
+| Moments of inertia, roll / pitch / yaw | 6,852 / 37,961 / 38,260 slug ft² | AH-64A [TM108863] table 1 |
+| Lift | blade element plus momentum theory; the air pulled through the disc is a state | CALC, same rotor numbers as section 3 |
+| Ground effect | 1 - (R / 4z)², fading with speed | Cheeseman and Bennett's formula |
+| Body moment per radian of disc tilt | 263,000 N m | CALC from M_lon, X_lon and the pitch inertia [TM108863] table 5 |
+| Damping in roll / pitch / yaw, hover | -1.83 / -0.42 / -0.27 per s | flight data [TM108863] table 5 |
+| The same at 60 kt | -3.68 / -1.12 / -0.48 per s | mean of two models [TM108863] table 6 |
+| Control delays | 0.06 to 0.12 s | [TM108863] table 5 |
+| Tail rotor | 0.494 rad/s² per inch of pedal, ±2.7 in | [TM108863], [SCHROEDER] |
+| Pedal in the hover | 40% from full left | [TM108863] fig 3f |
+| Hover attitude | 5.5° nose up | [TM108863] fig 3a |
+| Drag area, front | 33.8 ft² | [TM4201] |
+| Rotor inertia | 5,630 kg m², plus 880 for the engines' power turbines | approx., integrated from the blade weight plot [TM4201] fig 7; turbine [BALLIN] |
+| Engine limit | 2 x 1,800 hp; warning above the transmission's 2,828 hp | [GE], [NASA-ART] |
+| Start-up torque | 25,500 N m | invented, "simulation pacing": 9 s to 99%, like the Start-up button |
+| Engine lag 0.45 s, drag areas side and top, centre of gravity 1.6 m up, stick travel ±4.5 in, fin side force, hard landing at 2.4 m/s | | approx. |
+| Wind | 1.8 m/s with gusts of ±0.9 | invented |
+
+Checks against published numbers:
+
+| Check | Model | Published |
+|---|---|---|
+| Collective in the hover | 61.9% | 63% |
+| Collective at 20 kt | 57.9% | about 57% |
+| Collective at 60 kt | 45.7% | about 45% |
+| Hover attitude in Assist | 5.4° up, 3.0° left | 5.5° up, 2.2° left |
+| Attitude at 60 kt | 0.5° down | 1.9° up |
+| Yaw after 2 s with the pedals centred | 22°/s | 24°/s from the flight derivatives |
+
+Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.
+The Apache has wheels, not skids: two main wheels and a tail wheel, brakes on.
+Assist is our own simple stability system, not the aircraft's. Raw switches it off.
+
 ## Sources
 
 | Tag | URL |
@@ -164,6 +203,7 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | NASA-ART | https://ntrs.nasa.gov/api/citations/19930013277/downloads/19930013277.pdf (section IV.G.4) |
 | TR | https://ntrs.nasa.gov/api/citations/19880017778/downloads/19880017778.pdf (1.0 N_R = 1403 rpm) |
 | TM4201 | https://ntrs.nasa.gov/api/citations/19900014921/downloads/19900014921.pdf (fig 19) |
-| TM108863 | https://ntrs.nasa.gov/api/citations/19950020290/downloads/19950020290.pdf (fig 3b) |
+| TM108863 | https://ntrs.nasa.gov/api/citations/19950020290/downloads/19950020290.pdf (fig 3, tables 1, 5 and 6) |
+| SCHROEDER | https://ntrs.nasa.gov/api/citations/19990080926/downloads/19990080926.pdf (section 3, AH-64 hover model) |
 | BALLIN | https://ntrs.nasa.gov/api/citations/19880016994/downloads/19880016994.pdf |
 | ARL | https://archive.org/details/DTIC_ADA502520 (ARL-TR-4865) |

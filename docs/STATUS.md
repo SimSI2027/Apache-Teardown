@@ -1,5 +1,10 @@
 # Status
 
+## Run of 2026-12-03, release v1.4 (HOTAS)
+Fly mode works with ED's Warthog stick, Warthog throttle and T-Rudder (probed on the live page), with a setup panel, full keyboard and measured feel; details in `docs/HOTAS.md`.
+All tests pass locally and live (smoke, fly, hotas, callouts, flight) on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`; no media was re-rendered.
+**Open:** the toe brakes never moved in the probe and no button was pressed, so those follow Thrustmaster's own layout files; ED should try them once.
+
 ## Run of 2026-12-03, release v1.3
 Film, short and Fly clip re-rendered with the current geometry on `ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)` (checks on the AMD chip); frames 1.5, 4.5, 12.4 s and the tail beat show no internals through the skin, and `leaks.mjs` gives 0 parts over 4 px.
 All 3 videos: yuv420p 1920x1080 60 fps, -14.0 LUFS, true peak -2.2 / -3.5 / -3.5 dB, colour within 0.6 levels of a browser frame, metadata stripped (`node sims/tests/media.mjs`: all passed).

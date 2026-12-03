@@ -33,6 +33,12 @@ export const F = {
   engineMax: 2 * 1800 * HP, engineLag: 0.45, startTorque: 25500, // W [GE]; s approx.; N m, simulation pacing
   cgH: 1.6, strut: 0.13, hubH: 3.73, // m: approx.; front photo; SPEC section 1
   wheels: [[1.09, 1.015], [1.09, -1.015], [-9.5, 0]], // m ahead and to the right of the centre of gravity: wheelbase and track [VP-A]
+  Jr: 5630, ringUp: 1.2, ringDown: 0.8, shudder: 3.4, swallow: 0.85, // kg m^2 without the turbines; s to build up and to leave the vortex ring; rad/s^2 of shaking, approx.
+  lowNr: 0.93, // share of rotor speed where the warning comes on
+  // Assist's engine-off landing, fitted by a search over 7 starting points. All approx. Glide 70 kt, flare from 113 ft.
+  // A, B level out between these heights; C last pull starts; U slow enough for it (m/s); P flare attitude; L touchdown attitude; FH, FW flare height and length;
+  // V sink that raises it; H, F hold-off; DEC, O, Z braking curve; FF, GP, GI its lever law; KP, KI, KD, NG, NF rotor speed law and its targets
+  glide: 36, auto: {A: 6.4, B: 5.9, C: 12.4, U: 12.9, P: 22, DEC: 5.7, H: 8, F: 5, FF: 18.5, GP: 9, GI: 148, L: 5.5, O: 1.7, V: 38, Z: 1.27, FH: 34.5, FW: 5, NF: 0.86, KP: 171, KI: 34.5, KD: 50, NG: 1.04},
   ngIdle: 0.63, ngStart: 1.9, ngUp: 0.5, ngDown: 5.5, // engine core speed: idle share, and lags in s for starting, spooling up and running down, approx.
   trim: 4, // % of collective that Assist may add to or take from a real lever, invented
   roll: 0.02, grip: 0.7, // wheels: rolling drag and brake or sideways grip, as shares of the load, approx.
@@ -56,7 +62,7 @@ export const windAt = (t, z, k = 1) => {
 /** Parked on the pad, rotor still. */
 export const parked = (o = {}) => ({
   t: 0, n: 0, e: 0, h: F.cgH, vn: 0, ve: 0, vh: 0, psi: 0, th: 0, ph: 0, p: 0, q: 0, r: 0,
-  om: 0, qe: 0, ng: 0, hit: 0, hits: 0, gov: 0, lam: 0, start: 0, coll: 0, collL: 0, tf: -F.attHover, tr: 0, ped: 0, // rotor, engines, control lags
+  vrs: 0, om: 0, qe: 0, ng: 0, hit: 0, hits: 0, gov: 0, lam: 0, start: 0, coll: 0, collL: 0, tf: -F.attHover, tr: 0, ped: 0, // rotor, engines, control lags
   power: 0, torque: 0, thrust: 0, ground: 1, light: 1, agl: 0, ext: 0, va: 0, warn: '', stop: '', land: 0,
   sas: {uc: 0, vc: 0, iu: 0, iv: 0, psi: 0, ir: 0, hold: null, alt: null}, lon: 0, lat: 0, pdl: 0, ...o,
 });
@@ -66,8 +72,17 @@ export const flyingState = (o = {}) => parked({om: F.om0, start: 1, qe: 45000, n
  *  lever 0..100: a real lever is on the collective, its position counts in Assist too. brk [left, right] 0..1: wheel brakes; null: parking brake on. */
 export const hands = (o = {}) => ({coll: 0, lever: null, brk: null, climb: 0, lon: 0, lat: 0, ped: 0, power: 0, assist: true, wind: 1, ...o});
 
+/** Vortex ring state: where it is, and how much more air the rotor must push there than momentum theory says. Speeds as multiples of the hover inflow v_h
+ *  (12.6 m/s here), climb positive. Boundary points D, N, X, E and M from Johnson, NASA/TP-2005-213477, tables 3 and 4. */
+export const ringOf = (vz, vx) => {
+  if (vz > -0.2 || vx >= 0.95) return {in: 0, more: 0};
+  const c = 1 - (vx / 0.95) ** 2; const N = -0.975 + 0.525 * c ** 0.2; const X = -0.975 - 0.525 * c ** 1.5; const E = -2 + (X + 1.5);
+  const fade = Math.sqrt(1 - (vx / 0.95) ** 6); const out = 1 - smooth(0, 1, (X - vz) / (X - E));
+  return {in: smooth(0, 1, (vz + 0.2) / (N + 0.2)) * out * fade, more: lerp(0.05, 0.75, clamp((N - vz) / Math.max(0.05, N - X))) * out * fade};
+};
+
 // what the rotor does with a blade pitch: thrust and torque from blade element and momentum theory, with inflow as a state
-function rotor(om, collPct, lam, vx, vy, vUp, hub) {
+function rotor(om, collPct, lam, vx, vy, vUp, hub, vrs) {
   const vt = Math.max(om * K.R, 25);
   const theta = (K.hoverPitch * D * collPct) / K.hoverCollective;
   const mu = Math.min(0.45, Math.hypot(vx, vy) / vt);
@@ -79,17 +94,18 @@ function rotor(om, collPct, lam, vx, vy, vUp, hub) {
   const flow = Math.max(Math.hypot(mu, lam + muz), 0.5 * lh, 1e-3);
   // ground effect (Cheeseman and Bennett), fading with speed
   const k = (K.R / (4 * Math.max(hub, 2.5))) ** 2 / (1 + (mu / Math.max(lh, 0.01)) ** 2);
-  const want = (ct / (2 * flow)) * (1 - k);
+  const ring = ringOf(muz / Math.max(lh, 0.012), mu / Math.max(lh, 0.012));
+  const want = (ct / (2 * flow)) * (1 - k) + vrs * (ring.more * lh + F.swallow * Math.max(0, theta - 0.8 * K.hoverPitch * D)); // in the ring, pulling more pitch mostly feeds the ring [FAA]
   const tau = 0.212 / (Math.max(flow, 0.03) * Math.max(om, 6)); // s, dynamic inflow
   const q = K.rho * area * (om * K.R) ** 2;
   const cq = 1.16e-4 * (1 + 4.65 * mu * mu) + 1.475 * ct * lam + ct * muz;
-  return {thrust: q * ct, torque: q * K.R * cq, want, tau};
+  return {thrust: q * ct, torque: q * K.R * cq, want, tau, ring: ring.in * (1 - smooth(0.02, 0.06, k))};
 }
 
 // Assist: the stability system flies the attitude, holds the point over the ground, the heading and the height.
 // It moves the same stick, lever and pedals a pilot would.
 function assist(s, c, dt, air) {
-  const a = {...s.sas}; const cs = Math.cos(s.psi); const sn = Math.sin(s.psi);
+  const W = F.auto; const a = {...s.sas}; const cs = Math.cos(s.psi); const sn = Math.sin(s.psi);
   const u = s.vn * cs + s.ve * sn; const v = -s.vn * sn + s.ve * cs; // forward and right over the ground
   const fly = !s.ground; const fast = smooth(9, 17, u);
   const stick = Math.abs(c.lon) > 0.03 || Math.abs(c.lat) > 0.03;
@@ -102,8 +118,13 @@ function assist(s, c, dt, air) {
   if (!fly) { a.uc = a.vc = a.iu = a.iv = 0; }
   const eu = uT - u; const ev = vT - v;
   if (fly) { if (Math.abs(eu) < 1.5) a.iu = clamp(a.iu + 0.22 * eu * dt, -1.8, 1.8); if (Math.abs(ev) < 1.5) a.iv = clamp(a.iv + 0.22 * ev * dt * (1 - fast), -1.2, 1.2); a.iv *= 1 - fast * 1.5 * dt; }
+  // engines off in the air: hands off, Assist glides at 70 kt and flares from 38 m. It holds off low down while the speed still drives the rotor, then levels.
+  const dead = !c.power && fly; const low = s.h - F.cgH - F.strut; // height of a level aircraft: the tail hangs lower in the flare
+  a.fh = dead ? Math.max(a.fh || 0, W.FH * Math.max(1, -s.vh / W.V)) : 0; const flare = dead ? smooth(a.fh, a.fh - W.FW, low) : 0; // a fast sink needs an earlier flare
+  const level = dead ? Math.max(smooth(W.A, W.B, low), flare * smooth(W.U + 3, W.U - 1, u)) : 0;
   const trimRoll = -(air.tail + air.fin) / Math.max(s.thrust, K.weight * 0.6);
-  const thC = clamp(F.attHover - (0.85 * eu + a.iu) / G, -13 * D, 16 * D);
+  let thC = clamp(F.attHover - (0.85 * eu + a.iu) / G, -13 * D, 16 * D);
+  if (dead) { thC = lerp(clamp(F.attHover - 3 * D - 0.022 * (F.glide - u), -(14 + 7 * smooth(22, 10, u)) * D, 12 * D), W.P * D * smooth(4, 14, u) + 4 * D, flare); thC = lerp(thC, W.L * D, level) - c.lon * 12 * D; a.hold = null; a.uc = u; a.iu = 0; }
   const bank = c.lat * 28 * D * fast;
   const phC = clamp(trimRoll + bank + (0.85 * ev * (1 - fast) + a.iv) / G, -31 * D, 31 * D);
   // in the air, or nearly: hold the attitude. Still heavy on the wheels: keep the thrust upright and cancel the tail rotor's push.
@@ -129,7 +150,17 @@ function assist(s, c, dt, air) {
   } else if (s.ground) {
     a.alt = null; coll += (c.climb > 0.05 ? 16 * c.climb * (s.light > 0.3 ? 1 : 0.45) : -22) * dt;
   } else {
-    let vT2 = c.climb * Math.min(3, 0.9 + 0.4 * s.agl);
+    // without engines the lever holds the rotor at 100%; near the ground it spends that energy to soften the touchdown
+    if (dead) {
+      const nr = s.om / F.om0; const down = Math.max(0, -s.vh);
+      a.ig = clamp((a.ig ?? 22) + W.KI * (nr - W.NG) * dt, 0, 45); const spin = W.KD * ((s.om - (a.om ?? s.om)) / Math.max(dt, 1e-3)) / F.om0; a.om = s.om; const keep = (aim) => clamp(a.ig + W.KP * (nr - aim) + spin, 0, 80);
+      // the last pull: down a braking curve, with more pitch as the rotor slows
+      if (low < W.C || (flare > 0.9 && u < W.U) || (flare > 0.5 && nr < 0.9)) { if (!a.cu) { a.ci = Math.max(s.coll, W.FF); a.d0 = down; } a.cu = 1; } const curve = Math.sqrt(0.25 + 2 * W.DEC * Math.max(0, low - W.O)); const hold = Math.sqrt(0.2 + 2 * W.H * Math.max(0, low - W.F));
+      const off = down - Math.min(curve, a.d0 + W.Z); if (a.cu) a.ci = clamp(a.ci + W.GI * off * dt, 0, 100);
+      const coll1 = a.cu ? a.ci / Math.max(0.4, nr) + W.GP * off : lerp(keep(W.NG), clamp(a.ig + 20 + 12 * (down - hold), 0, keep(W.NF)), flare);
+      return {sas: a, lon, lat, ped, coll: clamp(coll1 + c.climb * 25, 0, 100)};
+    }
+    a.om = s.om; a.cu = 0; a.ig = 22; let vT2 = c.climb * Math.min(c.climb < 0 ? 3 + 4 * smooth(25, 60, s.agl) : 3, 0.9 + 0.4 * s.agl);
     if (Math.abs(c.climb) > 0.04) a.alt = null; else { if (a.alt === null && Math.abs(s.vh) < 0.6) a.alt = s.h; if (a.alt !== null) vT2 = clamp(0.9 * (a.alt - s.h), -1.2, 1.2); }
     vT2 = Math.max(vT2, -(0.45 + 0.45 * s.agl));
     a.ic = (s.sas.ic ?? s.coll) + 7 * (vT2 - s.vh) * dt; a.ic = clamp(a.ic, 8, 96);
@@ -161,7 +192,7 @@ export function step(s, c, dt) {
   if (c.assist) { const base = shaftQ - F.arm * (tailOf(0) + finY) + F.Izz * (at(F.Nv) * v); const o = assist(s, c, dt, {tail: s.tail ?? 0, fin: finY, yaw: base}); ({lon, lat, coll, sas} = o); pdl = o.ped; } else sas = {...s.sas, uc: 0, vc: 0, iu: 0, iv: 0, psi: s.psi, hold: null, alt: null, ic: s.coll};
   // the lever stays down on the ground until the rotor is up to 90%
   if (s.ground && nr < 0.9) coll = 0;
-  coll = s.coll + clamp(coll - s.coll, -60 * dt, 60 * dt);
+  const quick = c.power ? 60 : 140; coll = s.coll + clamp(coll - s.coll, -quick * dt, quick * dt); // % per second
   const lag = (from, to, tau) => from + (to - from) * (1 - Math.exp(-dt / tau));
   const collL = lag(s.collL, coll, F.lagCol); const ped = lag(s.ped, pdl, F.lagPed);
   const full = F.tiltIn * F.stickIn;
@@ -171,8 +202,10 @@ export function step(s, c, dt) {
   const lean = tf + F.attHover; const up = [lean, tr, -1]; const len = Math.hypot(...up); up.forEach((x, i) => { up[i] = x / len; });
   const climb = u * up[0] + v * up[1] + dn * up[2];
   const hub = s.h - F.cgH + F.hubH;
-  const m = rotor(s.om, collL, s.lam, u - climb * up[0], v - climb * up[1], climb, hub);
+  const m = rotor(s.om, collL, s.lam, u - climb * up[0], v - climb * up[1], climb, hub, s.vrs);
   const lam = lag(s.lam, m.want, m.tau);
+  // the ring needs power on the rotor (20% or more [FAA]), and a moment to build up or to be left behind
+  const ringT = m.ring * smooth(0.1, 0.25, (s.qe * s.om) / F.engineMax); const vrs = lag(s.vrs, ringT, ringT > s.vrs ? F.ringUp : F.ringDown);
 
   // ---- engines and rotor speed
   let start = s.start; let gov = s.gov; let want = 0;
@@ -186,7 +219,7 @@ export function step(s, c, dt) {
   // the gas generator: idle, then up with the power asked of it. It winds down slowly when the fuel stops.
   const ngT = c.power ? F.ngIdle + (1 - F.ngIdle) * clamp(qe * s.om / F.engineMax) : 0; const ng = lag(s.ng, ngT, ngT > s.ng ? (s.ng < F.ngIdle ? F.ngStart : F.ngUp) : c.power ? F.ngUp : F.ngDown);
   const brake = !c.power && s.ground && nr < 0.5 ? 5200 : 0;
-  const om = Math.max(0, s.om + ((qe - m.torque - (s.om > 0 ? brake + 150 : 0)) / F.J) * dt);
+  const om = Math.max(0, s.om + ((qe - m.torque - (s.om > 0 ? brake + 150 : 0)) / (c.power ? F.J : F.Jr)) * dt); // a freewheel lets go of the dead engines
 
   // ---- tail rotor, fin, body drag
   const tail = tailOf(ped);
@@ -198,8 +231,10 @@ export function step(s, c, dt) {
   let M = -F.mBeta * tf * (m.thrust / K.weight) + F.Iyy * at(F.Mq) * s.q * nr + F.stabM * u * Math.abs(u);
   let N = m.torque - F.arm * (tail + finY) + F.Izz * (at(F.Nr) * s.r + at(F.Nv) * v);
 
+  if (vrs > 0.01) { const w0 = vrs * F.shudder; L += w0 * F.Ixx * Math.sin(t * 13.1); M += w0 * 0.6 * F.Iyy * Math.sin(t * 10.3 + 1); fz += w0 * 0.5 * F.mass * Math.sin(t * 16.7 + 2); } // unsteady air: it shakes
+
   // ---- wheels: spring and damper. Brakes on, or free to roll with a brake per main wheel and a castering tail wheel
-  let light = 0; let touch = false; let ext = 0; let agl = 99;
+  let light = 0; let touch = false; let ext = 0; let agl = 1e4;
   F.wheels.forEach(([x, y], i) => {
     const z = F.cgH + F.strut; // the wheel hangs this far below the centre of gravity
     const r = toWorld(x, y, z); const high = s.h - r[2]; agl = Math.min(agl, high);
@@ -212,6 +247,9 @@ export function step(s, c, dt) {
     f = Math.min(f, K.weight * 4); touch = true; light += f / K.weight;
     const sn = s.vn + pv[0]; const se = s.ve + pv[1]; const grip = (k) => (-k * f) / (Math.hypot(sn, se) + 0.12);
     let gn = grip(F.grip) * sn; let ge = grip(F.grip) * se;
+    // the parking brake holds a standing aircraft; on a run-on landing it only drags
+    const run = c.brk ? 0 : smooth(1, 3, Math.abs(sn * cps + se * sps));
+    if (run) { const along = sn * cps + se * sps; const side = -sn * sps + se * cps; const ka = grip(lerp(F.grip, 0.16, run)) * along; const ks = grip(i < 2 ? F.grip : lerp(F.grip, F.roll, run)) * side; gn = ka * cps - ks * sps; ge = ka * sps + ks * cps; }
     if (c.brk) { const along = sn * cps + se * sps; const side = -sn * sps + se * cps; const ka = grip(F.roll + (i < 2 ? (F.grip - F.roll) * c.brk[y > 0 ? 1 : 0] : 0)) * along; const ks = grip(i < 2 ? F.grip : F.roll) * side; gn = ka * cps - ks * sps; ge = ka * sps + ks * cps; }
     const b = toBody(gn, ge, -f);
     fx += b[0]; fy += b[1]; fz += b[2];
@@ -232,10 +270,10 @@ export function step(s, c, dt) {
   if (ground && !s.ground && s.vh < -F.hardLanding) land = 6;
   if (Math.abs(ph) > 70 * D || Math.abs(th) > 55 * D) stop = 'Too steep. Flight paused.';
   else if (ground && (Math.abs(ph) > 22 * D || Math.abs(th) > 24 * D)) stop = 'Tipping over. Flight paused.';
-  if (land) warn = 'Hard landing'; else if (!ground && nr < 0.95) warn = 'Low rotor speed, lower the collective'; else if (torque > 100.5) warn = 'Over torque, lower the collective';
+  if (land) warn = 'Hard landing'; else if (!ground && nr < F.lowNr) warn = 'Low rotor speed, lower the collective'; else if (vrs > 0.3) warn = 'Vortex ring: fly forward, or lower the collective'; else if (torque > 100.5) warn = 'Over torque, lower the collective';
   const hit = ground && !s.ground ? -s.vh : s.hit; const hits = s.hits + (ground && !s.ground && s.vh < -0.12 ? 1 : 0);
   if (stop) return {...s, va: 0, vn: 0, ve: 0, vh: 0, p: 0, q: 0, r: 0, warn, stop, land};
-  return {...s, t, n: s.n + vn * dt, e: s.e + ve * dt, h: s.h + vh * dt, vn, ve, vh, psi, th, ph, p, q, r, om, qe, ng, hit, hits, gov, lam, start, coll, collL, tf, tr, ped, power, torque, thrust: m.thrust, mq: m.torque, tail, ground, light: clamp(light), agl, ext, va: u, warn, stop, land, sas, lon, lat, pdl};
+  return {...s, t, n: s.n + vn * dt, e: s.e + ve * dt, h: s.h + vh * dt, vn, ve, vh, psi, th, ph, p, q, r, vrs, om, qe, ng, hit, hits, gov, lam, start, coll, collL, tf, tr, ped, power, torque, thrust: m.thrust, mq: m.torque, tail, ground, light: clamp(light), agl, ext, va: u, warn, stop, land, sas, lon, lat, pdl};
 }
 
 /** Any frame time, in steps of at most 1/120 s. */
@@ -251,7 +289,7 @@ export function readout(s) {
     height: s.ext * 0.5, stab: clamp(1 - (s.va - 15) / 16) * s.ext, // the tailplane comes up with speed [TM108863 fig 3g]
     agl: s.agl, climb: s.vh, air: Math.max(0, s.va), ground: Math.hypot(s.vn, s.ve), heading: ((s.psi / D) % 360 + 360) % 360,
     drift: [s.vn * cs + s.ve * sn, -s.vn * sn + s.ve * cs], warn: s.warn, stop: s.stop, onGround: !!s.ground,
-    speed: Math.hypot(s.vn, s.ve, s.vh), bank: s.ph / D, hit: s.hit, hits: s.hits,
+    speed: Math.hypot(s.vn, s.ve, s.vh), bank: s.ph / D, hit: s.hit, hits: s.hits, vrs: s.vrs, lowNr: !s.ground && nr < F.lowNr && !s.stop,
   };
 }
 

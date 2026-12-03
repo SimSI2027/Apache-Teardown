@@ -43,6 +43,14 @@ for (const [w, h, touch] of [[1600, 900, false], [390, 844, true]]) {
     for (let i = 0; i < 30 && !(await st()).stop; i++) { await p.keyboard.down('ArrowRight'); await p.waitForTimeout(500); } await p.keyboard.up('ArrowRight'); ok('past the limits: a warning and a way back, no crash', (await p.locator('#f-warn').isVisible()) && (await p.locator('#f-again').isVisible()), (await st()).stop);
     await press('#f-again'); await p.waitForTimeout(400); ok('reset works', (await st()).ground === 1 && !(await st()).stop);
   }
+  // engines off in the air, and the vortex ring, from a set moment of flight
+  await p.evaluate(() => { if (window.GP) GP.axes = [0, 0, 0, 0]; }); await press('#f-assist'); await p.evaluate(() => LIVE.pilot.put({agl: 150, vn: 36, coll: 48, collL: 48})); await press('#f-power');
+  ok('engines off in the air: the page says what Assist does', await until(() => /Assist glides/.test(document.querySelector('#f-note').textContent) && !document.querySelector('#f-note').hidden, 4000));
+  ok('low rotor speed turns red, with a warning', await until(() => document.querySelector('#f-nr').classList.contains('over') && /Low rotor/.test(document.querySelector('#f-warn b').textContent), 30000));
+  const down1 = await until(() => LIVE.pilot.s.ground && Math.hypot(LIVE.pilot.s.vn, LIVE.pilot.s.ve) < 0.3, 60000); const g = await st(); ok('autorotation to touchdown, hands off', down1 && !g.stop && !g.warn, g.stop || g.warn || `${await p.evaluate(() => LIVE.pilot.s.hit.toFixed(2))} m/s`);
+  await p.evaluate(() => LIVE.pilot.put({agl: 220})); await down('#lever', 0.5, 0.97); const ring = await until(() => /Vortex ring/.test(document.querySelector('#f-warn b').textContent) && !document.querySelector('#f-warn').hidden, 20000); await up();
+  await down('#cyc', 0.5, 0.02); const out = await until(() => LIVE.pilot.s.vrs < 0.1 && LIVE.pilot.s.vh > -3 && document.querySelector('#f-warn').hidden, 30000); await up(); ok('vortex ring: a warning, and forward cyclic flies out of it', ring && out, `${(await st()).agl.toFixed(0)} m left`);
+  await press('#f-reset'); await p.waitForTimeout(300);
   await press('#fly'); await p.waitForTimeout(3600); ok('back to the study', await p.evaluate(() => LIVE.flying === 0 && LIVE.s > 0.98 && !document.body.classList.contains('fly')));
   ok('no console errors', errs.length === 0, errs.slice(0, 3).join(' | ').slice(0, 300)); await ctx.close();
 }

@@ -1,10 +1,10 @@
 // node sims/tests/flight.test.mjs [trace.csv] : flies the model with no page. Scripted flight in Assist, then physics checks against published numbers.
 import fs from 'node:fs';
 import {HP, K} from '../apache-shared/model.js';
-import {F, KT, hands, parked, readout, run, step} from '../apache-shared/flight.js';
+import {F, KT, flyingState, hands, parked, readout, run, step} from '../apache-shared/flight.js';
 let bad = 0; const D = Math.PI / 180;
 const ok = (n, c, x) => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}: ${x}`); };
-const f1 = (x, d = 1) => x.toFixed(d);
+const clampN = (x, a, b) => Math.min(b, Math.max(a, x)); const f1 = (x, d = 1) => x.toFixed(d);
 const trace = ['t,phase,nr,torque,coll,agl_ft,climb_fpm,air_kt,heading,north_m,east_m,pitch,roll,pedal'];
 let s = parked(); const c = hands({power: 1}); let phase = '';
 const DT = 1 / 120;
@@ -68,5 +68,47 @@ ok('collective at 60 kt, flight data about 45%', Math.abs(v60.coll - 45) < 5, `$
   go(60, (q) => q.om > F.om0 * 0.99); go(5); cc.climb = 1; go(25, (q) => q.agl > 2.3); cc.climb = 0; go(19); cc.climb = 0.8; go(6); cc.climb = 0; cc.lon = 0.82; go(45, (q) => q.va > 60 * KT);
   let sum = 0; let n = 0; let kt = 0; for (let i = 0; i < 18 * 120; i++) { x = step(x, cc, DT); if (Math.abs(x.va / KT - 60) < 2) { sum += x.th / D; kt += x.va / KT; n++; } }
   const nose = sum / Math.max(1, n); ok('nose attitude at 60 kt, flight data 1.9° nose up', n > 600 && Math.abs(nose - 1.9) < 0.5, `${f1(nose)}° at ${f1(kt / Math.max(1, n))} kt`); }
+console.log('--- engines off: autorotation');
+// f(hands, state, seconds) flies it; gives the state at the end and what happened on the way
+const sortie = (from, sec, f, o = {}) => {
+  let x = flyingState(from); const cc = hands({power: 1, wind: 0.5, ...o}); const m = {low: 2, high: 0, sink: 0, ring: 0, hit: 0, warns: new Set()};
+  for (let i = 0, n = Math.round(sec / DT); i < n; i++) {
+    if (f(cc, x, i * DT, m) === true) break; x = step(x, cc, DT); const nr = x.om / F.om0;
+    if (!x.ground) { m.low = Math.min(m.low, nr); m.high = Math.max(m.high, nr); m.sink = Math.max(m.sink, -x.vh); m.last = nr; m.kt = Math.hypot(x.vn, x.ve) / KT; } else if (x.hits) m.hit = Math.max(m.hit, x.hit);
+    m.ring = Math.max(m.ring, x.vrs); if (x.warn) m.warns.add(x.warn);
+  }
+  return {x, m};
+};
+const still = (q) => q.stop || (q.ground && Math.hypot(q.vn, q.ve) < 0.2);
+for (const [name, from] of [['70 kt at 720 ft', {agl: 220, vn: 36, coll: 48, collL: 48}], ['a hover at 1,300 ft', {agl: 400}], ['a 10 ft hover', {agl: 3.05}]]) {
+  const {x, m} = sortie(from, 90, (cc, q, t) => { cc.lon = t < 2 ? (from.vn || 0) / 36 : 0; cc.power = t < 2 ? 1 : 0; return t > 3 && still(q); });
+  ok(`engines off from ${name}, hands off, Assist lands it`, x.ground && !x.stop && m.hit > 0 && m.hit < F.hardLanding, `touchdown at ${f1(m.hit, 2)} m/s and ${f1(m.kt, 0)} kt, sink up to ${f1(m.sink)} m/s, rotor ${f1(m.low * 100, 0)} to ${f1(m.high * 100, 0)}%`);
+}
+{ // a hand on the lever: leaving it up costs rotor speed, lowering it builds it again, and the flare adds more
+  const at = {}; const {x, m} = sortie({agl: 300, vn: 36, coll: 48, collL: 48}, 90, (cc, q, t) => {
+    cc.power = t < 1 ? 1 : 0; cc.lon = t < 1 ? 1 : 0; const nr = q.om / F.om0; if (t > 2.4 && !at.up) at.up = nr; if (at.up && !at.back && nr > 1) at.back = t;
+    if (q.agl < 45 && !at.glide) at.glide = nr; if (at.glide && q.agl > 18) at.flare = Math.max(at.flare || 0, nr);
+    const low = q.h - F.cgH - F.strut; const e = -q.vh - (0.5 + 0.7 * low);
+    if (t < 2.5) cc.lever = 48; else if (low > 18) cc.lever = clampN(10 + 300 * (nr - 1.02), 0, 40); else { at.i = clampN((at.i ?? 20) + 42 * e * DT, 0, 100); cc.lever = clampN(at.i + 14 * e, 0, 100); } return t > 5 && still(q);
+  });
+  ok('collective left up: the rotor slows', at.up < 0.93, `${f1(at.up * 100)}% after 1.4 s`); ok('collective down: the air builds it up again', at.back > 0, `back at 100% ${f1(at.back - 2.5)} s later`);
+  ok('the flare trades speed for rotor energy', at.flare > at.glide + 0.005, `${f1(at.glide * 100)}% to ${f1(at.flare * 100)}%`); ok('and the last pull spends it: a hand-flown landing', m.last < 0.9 && x.ground && !x.stop && m.hit < F.hardLanding, `${f1(m.last * 100)}% at touchdown, ${f1(m.hit, 2)} m/s`);
+  ok('low rotor speed brings up the warning', [...m.warns].some((w) => /Low rotor/.test(w)), [...m.warns].join('; '));
+}
+{ const {x} = sortie({agl: 300, vn: 36, coll: 48, collL: 48}, 22, (cc, q, t) => { cc.lon = t < 1 || t > 6 ? 1 : 0; cc.power = t < 1 || t > 6 ? 1 : 0; }); ok('engines on again in the air', !x.ground && x.om / F.om0 > 0.97 && x.vh > -1, `${f1((x.om / F.om0) * 100)}%, climb ${f1(x.vh)} m/s at ${f1(x.agl, 0)} m`); }
+
+console.log('--- vortex ring');
+const enter = (cc, q, t, m) => { if (!m.in && q.vrs > 0.5) Object.assign(m, {in: t, at: q.agl}); cc.lever = t < 2 ? 62 : 48; return m.in && t > m.in + 3; };
+{ const {x, m} = sortie({agl: 300}, 20, enter); ok('a slow vertical descent with power on gets into it', m.ring > 0.8 && [...m.warns].some((w) => /Vortex ring/.test(w)), `after ${f1(m.in - 2)} s, ${f1(m.sink)} m/s of sink 3 s later`);
+  const shake = Math.hypot(x.p, x.q) / D; ok('and it shakes', shake > 0.5, `${f1(shake)}°/s`); }
+{ const {m} = sortie({agl: 300}, 12, (cc, q, t) => { cc.lever = t < 2 ? 62 : 55; }); ok('a gentler descent does not', m.ring < 0.3, `${f1(m.sink)} m/s of sink, ring ${f1(m.ring, 2)}`); }
+{ const {m} = sortie({agl: 300, vn: 20, coll: 50, collL: 50}, 12, (cc, q, t) => { cc.lon = 0.55; cc.lever = 40; }); ok('nor does one with forward speed', m.ring < 0.3 && m.sink > 3, `${f1(m.sink)} m/s of sink, ring ${f1(m.ring, 2)}`); }
+// recovery, from 10 s after it starts: until the ring is gone and the sink is under 3 m/s
+const recover = (how) => { const {x, m} = sortie({agl: 900}, 60, (cc, q, t, m) => { if (!m.in && q.vrs > 0.5) m.in = t; const k = m.in ? t - m.in - 10 : -1; if (k < 0) { cc.lever = t < 2 ? 62 : 48; return false; } m.at ??= q.agl; how(cc, k); if (k > 1 && q.vrs < 0.1) m.gone ??= k; m.out = k; return k > 1 && q.vrs < 0.1 && q.vh > -3; }); return {...m, x, fell: m.at - x.agl}; };
+const say = (r) => `ring gone in ${f1(r.gone ?? -1)} s, level in ${f1(r.out)} s, ${f1(r.fell, 0)} m lower, ${f1(r.x.va / KT, 0)} kt`; const good = (r) => r.gone && r.x.vh > -3 && !r.x.ground;
+const fw = recover((cc) => { cc.lever = 62; cc.lon = 1; }); ok('out by forward cyclic', good(fw) && fw.out < 12, say(fw));
+const dn = recover((cc, k) => { cc.lever = k < 4 ? 0 : 62; cc.lon = 0.4; }); ok('out by collective down, with a little forward speed', good(dn) && dn.gone < 4, say(dn));
+const pull = recover((cc) => { cc.lever = 90; }); ok('only pulling more collective is the slow way', pull.out > fw.out * 1.3, say(pull));
+{ let x = flyingState({agl: 200}); const cc = hands({power: 1, climb: -1}); let hit = 0; for (let i = 0; i < 90 * 120 && !(x.ground && x.light > 0.9); i++) { x = step(x, cc, DT); hit = Math.max(hit, x.hit); } ok('S held from 200 m, Assist: warned, and still a soft landing', x.ground && hit < F.hardLanding, `${f1(hit, 2)} m/s`); }
 if (process.argv[2]) fs.writeFileSync(process.argv[2], trace.join('\n'));
 void all; console.log(bad ? `${bad} FAILED` : 'all pass'); process.exit(bad ? 1 : 0);

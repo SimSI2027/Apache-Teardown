@@ -179,6 +179,13 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Wind | 1.8 m/s with gusts of ±0.9 | invented |
 | Engine core speed Ng | 63% at idle, 100% at full power; lags 1.9 s starting, 0.5 s running, 5.5 s running down | approx. |
 | Sound | rotor beat at 4 x 289 / 60 = 19.3 Hz, tail rotor at 4 x 1,403 / 60 = 93.5 Hz, whine at 2 and 5 turns of the core | frequencies from the shaft speeds above; loudness by ear |
+| Vortex ring: where | descent of 0.45 to 1.5 times the hover inflow (12.6 m/s), forward speed under 0.95 times it | [JOHNSON-VRS] tables 3 and 4; the shape between its points is approx. |
+| Vortex ring: needs power | fades in from 10 to 25% of engine power | [FAA-HFH]: 20 to 100%; the fade is approx. |
+| Vortex ring: 1.2 s to build, 0.8 s to leave, the shaking, and 85% of extra pitch lost in it | | approx. [FAA-HFH] says more collective makes it worse |
+| Low rotor speed warning | 93% | **approx.**, no open source found |
+| Engines-off glide in Assist | 70 kt | **approx.**, no open source found |
+| Flare | starts at 113 ft | **approx.**, no open source found |
+| The rest of Assist's engine-off landing | 22 numbers fitted by a search over 7 starting points | approx. |
 
 Checks against published numbers:
 
@@ -190,6 +197,8 @@ Checks against published numbers:
 | Hover attitude in Assist | 5.4° up, 3.0° left | 5.5° up, 2.2° left |
 | Attitude at 60 kt, trimmed | 1.9° up (60.4 kt, averaged over 18 s with wind) | 1.9° up |
 | Yaw after 2 s with the pedals centred | 22°/s | 24°/s from the flight derivatives |
+
+Engines off: from 70 kt, 720 ft Assist touches down at 0.5 m/s and 37 kt. From a hover between about 15 and 800 ft it lands hard: there is no speed to trade and too little height to gain any. Real helicopters have such a zone too; its size here is the model's, not a published chart.
 
 Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.
 The Apache has wheels, not skids: two main wheels and a tail wheel. The parking brake is on unless a visitor with toe brakes lets it off; then the wheels roll (2% drag, approx.), each main wheel has its own brake and the tail wheel swivels.
@@ -211,3 +220,7 @@ Assist is our own simple stability system, not the aircraft's. Raw switches it o
 | SCHROEDER | https://ntrs.nasa.gov/api/citations/19990080926/downloads/19990080926.pdf (section 3, AH-64 hover model) |
 | BALLIN | https://ntrs.nasa.gov/api/citations/19880016994/downloads/19880016994.pdf |
 | ARL | https://archive.org/details/DTIC_ADA502520 (ARL-TR-4865) |
+| JOHNSON-VRS | https://rotorcraft.arc.nasa.gov/Publications/files/Johnson%20TP-2005-213477.pdf (NASA/TP-2005-213477) |
+| FAA-HFH | https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch11.pdf (Helicopter Flying Handbook, chapter 11) |
+
+

@@ -68,7 +68,7 @@ export function makeFly({$, onInput, camera, look, sound}) {
     draw(m) {
       set('#f-nr', `${n0(m.nr)}%`); set('#f-tq', `${n0(m.torque)}% approx.`); set('#f-coll', `${n0(m.coll)}%`); set('#f-alt', `${n0(m.agl / 0.3048)} ft`);
       set('#f-vs', `${n0(Math.round((m.climb * 196.85) / 10) * 10).replace('-0', '0')} ft/min`); set('#f-air', `${n0(m.air / KT)} kt`); set('#f-hdg', `${String(n0(m.heading) % 360).padStart(3, '0')}°`);
-      $('#f-mtq').style.width = `${clamp(m.torque / 100, 0, 1) * 100}%`; $('#f-tq').classList.toggle('over', m.torque > 100.5);
+      $('#f-mtq').style.width = `${clamp(m.torque / 100, 0, 1) * 100}%`; $('#f-tq').classList.toggle('over', m.torque > 100.5); $('#f-nr').classList.toggle('over', !!m.lowNr);
       const v = Math.hypot(...m.drift); const L = v < 0.02 ? 0 : 46 * Math.min(1, Math.sqrt(v / 15)); const x = v ? (m.drift[1] / v) * L : 0; const y = v ? (-m.drift[0] / v) * L : 0;
       $('#f-dv').setAttribute('x2', x); $('#f-dv').setAttribute('y2', y); $('#f-dp').setAttribute('cx', x); $('#f-dp').setAttribute('cy', y); set('#f-drift', `${v.toFixed(v < 9.95 ? 1 : 0)} m/s`);
       const lv = $('#lever'); lv.style.setProperty('--v', s.coll / 100);
@@ -123,7 +123,7 @@ export function makeFly({$, onInput, camera, look, sound}) {
   function note() {
     const o = io.out; const off = o.coll !== null && !lv.on; const u = $('#lever u'); u.hidden = !off; if (off) u.style.setProperty('--h', o.coll / 100);
     if (tip && s.t > tip.until) tip = null;
-    const t = io.news ? io.news.t + (io.news.lever && !s.ground ? '. The collective stays where it is' : '') : tip ? tip.t : off && Math.abs(o.coll - s.coll) > 3 ? (s.ground ? 'Pull the throttle back to take the collective' : `Move the throttle to ${n0(s.coll)}% to take the collective`) : o.centre ? 'Centre the pedals to use them' : '';
+    const t = io.news ? io.news.t + (io.news.lever && !s.ground ? '. The collective stays where it is' : '') : tip ? tip.t : off && Math.abs(o.coll - s.coll) > 3 ? (s.ground ? 'Pull the throttle back to take the collective' : `Move the throttle to ${n0(s.coll)}% to take the collective`) : o.centre ? 'Centre the pedals to use them' : !c.power && !s.ground ? (c.assist && !lv.on ? 'Engines off. Assist glides and lands: you steer' : 'Engines off. Collective down, then flare near the ground') : '';
     const el = $('#f-note'); el.hidden = !t || !!s.stop; if (t) set('#f-note', t);
   }
   const hold = (id, move, end) => {

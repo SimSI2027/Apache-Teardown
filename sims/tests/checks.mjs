@@ -15,7 +15,6 @@ const flat = async (name, v, cam, o) => { await p.evaluate(([a, c, q]) => LAB.fl
 const skip = ['blade', 'store'];
 const hide = ['store', 'tailBlade', 'radome', 'radar', 'tailMast', 'tailSwash'];
 await flat('side', {s: 0, ph: PH}, {ortho: 'side', c: [7.5, 2.2]}, {px: 100, hide, skip});
-await flat('front', {s: 0, ph: PH}, {ortho: 'front', c: [0, 2.2]}, {px: 100, hide, skip});
 await p.setViewportSize({width: 1600, height: 900});
 await p.evaluate(() => dispatchEvent(new Event('resize')));
 // the cutaway drawing's own viewpoint: from ahead, to port and well above
@@ -41,4 +40,5 @@ add('tail rotor diameter', tb[1][1] - tb[0][1], 0.157);
 add('nose to windscreen', can[0][0] - tur[0][0], 0.07);
 await b.close();
 const r = JSON.parse(execFileSync(PYTHON, ['sims/tests/checks.py', dir], {encoding: 'utf8'}));
+Object.assign(r, JSON.parse(execFileSync(process.execPath, ['sims/tests/front.mjs', dir], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']})));
 console.log(JSON.stringify({proportions: all, worst: Math.max(...Object.values(all).map((x) => Math.abs(x.off))), ...r, fin: finB[1][0]}, null, 1));

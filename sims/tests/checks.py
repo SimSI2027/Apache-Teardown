@@ -21,10 +21,9 @@ def region(size, c, boxes):
     for x0, x1, y0, y1 in boxes:
         m[max(0, int(size[1] / 2 - (y1 - c[1]) * PX)):int(size[1] / 2 - (y0 - c[1]) * PX), max(0, int((x0 - c[0]) * PX + size[0] / 2)):int((x1 - c[0]) * PX + size[0] / 2)] = False
     return m
-# masked out, 2 things only: the radome, and the cheek fairings outside the hull (the 3-view is an AH-64A).
-# Stores and rotor blades are left out of both sides, not masked.
-CHEEK = [(0.56, 1.1, 0.9, 1.6), (-1.1, -0.56, 0.9, 1.6)]
-for name, key, c, boxes in [('side', 'side', (7.5, 2.2), [(3, 7, 3.95, 6)]), ('front', 'front', (0, 2.2), [(-3, 3, 3.95, 6)] + CHEEK), ('front_original_trace', 'front_original', (0, 2.2), [(-3, 3, 3.95, 6)] + CHEEK)]:
+# The AH-64A drawing is used for the side view only; front.mjs checks the front against the AH-64D photo.
+# Masked out: the radome. Stores and rotor blades are left out of both sides, not masked.
+for name, key, c, boxes in [('side', 'side', (7.5, 2.2), [(3, 7, 3.95, 6)])]:
     m = mask(f"{d}/{key.split('_')[0]}.png")
     size = (m.shape[1], m.shape[0])
     t = trace(tr[key], c, size)

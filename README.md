@@ -32,14 +32,45 @@ Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach 
 
 | Control | Mouse or touch | Keyboard | Gamepad |
 |---|---|---|---|
-| Collective: up, down | Lever | W, S | Left stick up, down |
+| Collective: up, down | Lever | W, S (with Shift: slower) | Left stick up, down |
 | Cyclic: forward, back, sideways | Stick pad | Arrow keys | Right stick |
 | Pedals: turn | Pedal bar | A, D | Left stick left, right |
 | Engines on or off | Start engines | E | A button |
 | Assist or Raw | Assist, Raw | Q | |
 | Back to the pad | Back to the pad | R | |
+| Chase or study camera | Chase, Front 3/4 | C | |
 
 **Assist** holds the hover when you let go. **Raw** gives no help at all. There are no crashes: a hard landing or too steep an angle shows a warning and a way back to the pad.
+
+### Joystick, throttle and pedals
+
+Plug them in, press any button on one of them, and fly. Each device is read on its own, in any order, and can be unplugged and plugged back in during a flight. Use Edge or Chrome.
+
+| Devices | Support |
+|---|---|
+| Thrustmaster HOTAS Warthog stick and throttle, T.Flight Rudder Pedals | Set up from the real devices, and tested with their recorded layout |
+| T.16000M, TWCS throttle, Pendular Rudder, F/A-18 grip | Ready-made layout, not tested |
+| Any other joystick, throttle or pedals | A first guess. Change it in the setup panel |
+
+| Control | Default |
+|---|---|
+| Stick | Cyclic |
+| Throttle lever (right) | Collective: forward is up. The lever's position is the collective |
+| Pedals, or stick twist without pedals | Tail rotor |
+| Toe brakes | Wheel brakes. Press and let go to release the parking brake; hold both at a standstill to set it |
+| Throttle button 15 (LTB, on the left lever) | Engines on or off. Hold it to stop them in the air |
+| Stick button 4 (S4, the paddle) | Assist or Raw |
+| Stick button 5 (S1) | Back to the pad. Hold it in the air |
+| Stick button 3 (S3) | Chase or study camera |
+| Stick hat | Look around |
+
+The trigger is never used.
+
+- **The collective never jumps.** If the lever and the aircraft disagree, a ring on the page's lever shows where yours is. Move it there to take over.
+- **In Assist** the page trims up to 4% around your lever to hold the height. In Raw the lever is all there is.
+- **Setup:** Fly, then **Controls**, then **Set up joystick, throttle, pedals**. It shows every axis live. Press **Bind** and move a control to bind it, and set invert, dead zone, curve and calibration for each. **Reset to defaults** undoes everything. Settings stay in your browser.
+- **T.A.R.G.E.T.:** in combined mode, Thrustmaster's software shows all devices to the browser as one. The page then sees one joystick: bind its controls in the setup panel, or close T.A.R.G.E.T. to get the separate devices back.
+- [probe.html](https://simsi2027.github.io/Apache-Teardown/probe.html) shows the raw values of every device.
 
 The flight model is tested against NASA flight-test reports:
 
@@ -97,6 +128,7 @@ node sims/build.mjs apache-demo   # out/dist/apache-demo.html
 node sims/site.mjs                # index.html
 node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
+node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals
 sh sims/media.sh                  # the stills and videos
 ```
 

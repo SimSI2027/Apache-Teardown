@@ -1,5 +1,31 @@
 # Status
 
+## Report, cleanup run of 2026-12-03
+
+All 4 items are done and pushed. Local and live page tests pass (smoke, fly, callouts, flight script).
+
+| Item | Result |
+|---|---|
+| 1 Privacy | Checked: no private names and no paths of this machine. |
+| 2 Poke-through | **0 parts over 4 px** in the leak check, was 24 (the 21 you saw at 12 px, plus 3 more once the limit dropped to 4 px). Largest was 189 px, now none. Renderer: `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`. |
+| 3 Flight | Nose at 60 kt: **1.9° up** (60.4 kt, trimmed, Assist, wind on, mean over 18 s), was 0.2° up at 60 kt (the old line measured -0.4° at 65 kt). One term, fuselage and stabilator pitching moment, 8.3 N m per (m/s)², marked approx. in `docs/SPEC.md`. Controls untouched. All flight tests pass, plus a new one for this number. |
+| 4 Old link | No `SimSI2027.github.io` repo exists (`gh repo list` shows 11 repos, none of that name). Nothing created. |
+
+**How the leaks were fixed (item 2), all real geometry**
+- Cheek fairing lip now sits on the belly; the rack's boxes, plates, duct and ribs moved up or shortened clear of the skin (the 189 px one).
+- Mast boot closes the roof opening. It dissolves with the doghouse when that opens, so the open view is not blocked.
+- Walls behind the seams of the nose, the doghouse front and the engine exhaust; caps on the fin tip and the boom end.
+- Power turbine shaft, aft-bay wires, fuel armour plates, nose avionics boxes shortened or moved back.
+- The boom end and a roof strip had faces turned the wrong way. The check drew everything double-sided, so it could not see this; from behind, the real page showed the inside of the tail boom. The check now uses each material's own face culling, as the page does. That is the stricter test, and the numbers above are from it.
+
+**Not met, or worth knowing**
+- `hull_tub` (the cockpit tub's wall) is allowed in the leak check, like the seats and panels: its far inner wall is what you see through the side glass. One 9 px sliver at 30°/6° came only from a 1 px gap in the glass. Judgement call; change it in `FINE` in `sims/tests/leaks.mjs` if you disagree.
+- Mechanism visible when open: **0.192 of the frame, was 0.196**, target 0.21. Trimming ribs and boxes away from the skin cost a little. Still not met.
+- Other measured checks: side outline 0.913 (was 0.910), front 0.909 (was 0.910), worst proportion 2.7%, unchanged.
+- Hero and card re-rendered on the RTX 4090 (`ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 ...)`); they changed by 0.5% and 2.5% of pixels. The film, short and Fly clip were not re-rendered, so they still show the old geometry; release v1.2 is as it was.
+- The old Pages address (lowercase) still gives 404, as logged last run.
+- Debug tools for the leak check: `sims/tools/leak-why.mjs`, `leak-px.mjs`, `zoom.mjs`, `crop.mjs`.
+
 ## Report, run of 2026-12-03 (00:04 to about 02:10)
 
 All 6 phases are done and pushed. The page has a Fly mode, and every test passes on the AMD chip, locally and on the live page.

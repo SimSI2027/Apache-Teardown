@@ -1,5 +1,6 @@
 // Fly mode: the visitor's hands on the flight model. The controls here only write `hands`; flight.js does everything else.
 import {F, KT, hands, flyingState, parked, place, readout, run, washOf} from '../apache-shared/flight.js';
+import {GOAL, begin, track} from '../apache-shared/challenge.js';
 import {makeInputs} from './hotas.js';
 
 const clamp = (x, a = -1, b = 1) => Math.min(b, Math.max(a, x));
@@ -8,12 +9,16 @@ export const RAW = {cyc: 1, ped: 1}; // a joystick in Raw: full stick is full co
 export const FLY_SCALE = 10; // the rotor is drawn at 1/10 speed, with a blur behind each blade
 // aircraft metres; az 180 looks from behind
 export const CHASE = {t: [7.2, 2.6, 0], az: 160, el: 13, d: 29, fov: 36, label: 'Chase'};
+// the rear seat: a head 0.95 m above the seat pan, looking over the gunner. aircraft metres
+export const PILOT = {...CHASE, eye: [3.12, 2.56, 0], label: 'Pilot'};
 
 export const HUD = `<div class="fdata"><dl>
   <div><dt>Rotor</dt><dd id="f-nr"></dd></div><div><dt>Torque</dt><dd id="f-tq"></dd><i class="meter"><i id="f-mtq"></i></i></div>
   <div><dt>Collective</dt><dd id="f-coll"></dd></div><div><dt>Height</dt><dd id="f-alt"></dd></div><div><dt>Climb</dt><dd id="f-vs"></dd></div>
   <div><dt>Airspeed</dt><dd id="f-air"></dd></div><div><dt>Heading</dt><dd id="f-hdg"></dd></div>
   <div class="drift"><dt>Drift</dt><dd id="f-drift"></dd><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46"/><circle r="23"/><path d="M0-46V46M-46 0H46"/><path class="nose" d="M0-13L7 10H-7Z"/><line id="f-dv" x1="0" y1="0" x2="0" y2="0"/><circle id="f-dp" r="4"/></svg></div></dl></div>`;
+export const CHAL = `<div class="chal infly" role="group" aria-label="Challenges">${Object.entries(GOAL).map(([k, g]) => `<button data-ch="${k}" aria-pressed="false">${g.name}<small></small></button>`).join('')}</div>
+  <div class="frun" id="f-run" hidden><div><b id="r-big"></b><span id="r-txt" role="status"></span></div><svg viewBox="-50 -50 114 100" aria-hidden="true"><path d="M0-9L5 7H-5Z"/><rect id="r-box" x="-20" y="-20" width="40" height="40"/><circle id="r-dot" r="4.5"/><g id="r-up"><path class="ax" d="M58-40V40"/><rect x="53" y="-20" width="10" height="40"/><circle id="r-h" cx="58" r="4"/></g></svg><button id="r-x">Stop</button></div>`;
 export const CTL = `<div class="fctl">
   <div class="fbtn"><button id="f-power" aria-pressed="false">Start engines</button><button id="f-assist" aria-pressed="true">Assist</button><button id="f-raw" aria-pressed="false">Raw</button><button id="f-thermal" aria-pressed="false">Thermal</button><button id="f-sound" aria-pressed="false">Sound</button><button id="f-reset">Back to the pad</button></div>
   <div class="lever" id="lever" role="group" aria-label="Collective lever"><u hidden></u><i></i><b></b><span>Collective</span></div>
@@ -22,7 +27,7 @@ export const CTL = `<div class="fctl">
   <div class="fnote" id="f-note" role="status" hidden></div>
   <div class="fwarn" id="f-warn" role="alert" hidden><b></b><button id="f-again">Back to the pad</button></div>`;
 const row = (k, t, cl = '') => `<dt${cl && ` class="${cl}"`}>${k}</dt><dd${cl && ` class="${cl}"`}>${t}</dd>`;
-export const KEYS = `<div id="fkeys"><h2>Fly</h2><dl>${[['W, S', 'collective: hold for up, down'], ['Shift', 'with W or S: slower, for fine changes'], ['Arrows', 'cyclic: forward, back, left, right'], ['A, D', 'pedals: turn left, right'], ['E', 'engines on or off'], ['Q', 'Assist or Raw'], ['R', 'back to the pad'], ['C', 'chase or study camera'], ['M', 'sound on or off'], ['H', 'hide the panels']].map(([k, t]) => row(k, t, 'desk')).join('')}
+export const KEYS = `<div id="fkeys"><h2>Fly</h2><dl>${[['W, S', 'collective: hold for up, down'], ['Shift', 'with W or S: slower, for fine changes'], ['Arrows', 'cyclic: forward, back, left, right'], ['A, D', 'pedals: turn left, right'], ['E', 'engines on or off'], ['Q', 'Assist or Raw'], ['R', 'back to the pad'], ['C', 'chase or study camera'], ['V', 'pilot camera: drag or hat to look around'], ['M', 'sound on or off'], ['1, 2', 'challenges: hover box, precision landing'], ['H', 'hide the panels']].map(([k, t]) => row(k, t, 'desk')).join('')}
   ${row('Lever, stick, pedals', 'drag and hold', 'touch')}${row('Joystick', 'stick, throttle and pedals work at once')}${row('Gamepad', 'left stick: collective, pedals. Right stick: cyclic. A: engines')}${row('Assist', 'holds the hover when you let go')}${row('Raw', 'no help at all')}</dl></div>
   <button id="su-open">Set up joystick, throttle, pedals</button>`;
 
@@ -36,18 +41,30 @@ export function makeFly({$, onInput, camera, look, sound}) {
   // the throttle lever takes the collective only where the two meet, so it never jumps
   const lv = {on: false, at: 0, d: 0, seen: false}; const letGo = () => { lv.on = false; lv.seen = false; };
   const fired = {}; const park = {}; const parkIt = () => Object.assign(park, {on: true, up: false, hit: false, t: 0}); parkIt(); let tip = null; const say = (t) => { tip = {t, until: s.t + 3}; };
+  // the challenges: best scores stay in this browser, one for Assist and one for Raw
+  let run1 = null; let raw1 = false; const STORE = 'apache.best'; let best = {}; try { best = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* private window: scores last until the page closes */ }
+  const slot = (k) => `${k}${c.assist ? '' : 'Raw'}`;
+  const scores = () => { for (const b of document.querySelectorAll('[data-ch]')) { const v = best[slot(b.dataset.ch)]; b.lastElementChild.textContent = v === undefined ? '' : `best ${v}`; b.setAttribute('aria-pressed', String(!!run1 && run1.kind === b.dataset.ch)); } $('#f-run').hidden = !run1; document.body.classList.toggle('run', !!run1); };
+  const score = (dt) => {
+    if (!run1 || run1.done) return; raw1 ||= !c.assist; run1 = track(run1, s, dt); if (!run1.done) return;
+    const k = `${run1.kind}${raw1 ? 'Raw' : ''}`; if (!s.stop && !(best[k] >= run1.score)) { run1.text += best[k] === undefined ? '' : ', a new best'; best[k] = run1.score; try { localStorage.setItem(STORE, JSON.stringify(best)); } catch { /* same */ } } scores();
+  };
   const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
   const sync = () => {
-    $('#f-power').textContent = c.power ? 'Stop engines' : 'Start engines';
+    scores(); $('#f-power').textContent = c.power ? 'Stop engines' : 'Start engines';
     for (const [id, v] of [['#f-power', c.power], ['#f-assist', c.assist], ['#f-raw', !c.assist]]) $(id).setAttribute('aria-pressed', String(!!v));
   };
   const api = {
     get on() { return on; }, get s() { return s; }, get c() { return c; }, tour, io, lv, park,
-    enter() { s = parked(); Object.assign(c, hands()); tour.climb = 0; for (const k in soft) soft[k] = 0; for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; letGo(); parkIt(); on = true; sync(); },
-    leave() { on = false; for (const id of ['#f-note', '#f-warn']) $(id).hidden = true; },
-    reset() { const p = c.power; const a = c.assist; s = p ? parked({om: F.om0, start: 1, qe: 9000, ng: F.ngIdle + 0.08}) : parked(); Object.assign(c, hands({power: p, assist: a})); letGo(); parkIt(); sync(); },
+    enter() { s = parked(); Object.assign(c, hands()); tour.climb = 0; for (const k in soft) soft[k] = 0; for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; letGo(); parkIt(); on = true; run1 = null; sync(); },
+    leave() { on = false; run1 = null; scores(); for (const id of ['#f-note', '#f-warn']) $(id).hidden = true; },
+    reset() { const p = c.power; const a = c.assist; s = p ? parked({om: F.om0, start: 1, qe: 9000, ng: F.ngIdle + 0.08}) : parked(); run1 = null; Object.assign(c, hands({power: p, assist: a})); letGo(); parkIt(); sync(); },
     /** Start from a given moment of flight: what is not named is a running aircraft in trim. */
-    put(o, h = {}) { s = flyingState(o); Object.assign(c, hands({power: 1, assist: c.assist, coll: s.coll}), h); letGo(); parkIt(); sync(); },
+    put(o, h = {}) { run1 = null; s = flyingState(o); Object.assign(c, hands({power: 1, assist: c.assist, coll: s.coll}), h); letGo(); parkIt(); sync(); },
+    get run() { return run1; }, get best() { return best; },
+    /** Start a challenge from its own place in the air; the same one again: start over. */
+    challenge(k) { api.put(GOAL[k].from); run1 = begin(k); raw1 = false; $('[data-tab=stick]').click(); sync(); },
+    box: () => (run1 && run1.kind === 'hover' && !run1.done ? {at: [0, F.cgH + F.strut + GOAL.hover.up, 0], in: run1.in} : null),
     power() { c.power = c.power ? 0 : 1; sync(); },
     assist(v) { if (c.assist === v) return; c.assist = v; c.coll = s.coll; sync(); },
     step(dt) {
@@ -61,7 +78,7 @@ export function makeFly({$, onInput, camera, look, sound}) {
       const lever = soft.climb * (key.shift ? 0.3 : 1) + g.climb + tour.climb;
       c.lever = lv.on ? h.coll : null;
       if (lv.on) { c.climb = 0; c.coll = h.coll; } else if (c.assist) c.climb = clamp(lever + (drag.coll === undefined ? 0 : (drag.coll - s.coll) / 12)); else c.coll = clamp(drag.coll ?? c.coll + lever * 26 * dt, 0, 100);
-      s = run(s, c, dt);
+      s = run(s, c, dt); score(dt);
       return s;
     },
     wash: () => washOf(s, c.wind), place: () => place(s), read: () => readout(s),
@@ -74,6 +91,13 @@ export function makeFly({$, onInput, camera, look, sound}) {
       const lv = $('#lever'); lv.style.setProperty('--v', s.coll / 100);
       const cy = $('#cyc'); cy.style.setProperty('--x', c.lat); cy.style.setProperty('--y', -c.lon); cy.style.setProperty('--ax', clamp(s.lat)); cy.style.setProperty('--ay', -clamp(s.lon));
       const pe = $('#pedals'); pe.style.setProperty('--x', c.ped); pe.style.setProperty('--ax', clamp(s.pdl));
+      if (run1) {
+        const h = run1.kind === 'hover'; const g = GOAL[run1.kind]; const [a, b, up] = run1.off; const cs = Math.cos(s.psi); const sn = Math.sin(s.psi); const far = Math.hypot(a, b);
+        set('#r-big', run1.done ? `${run1.score}` : h ? `${run1.held.toFixed(1)} s` : `${far.toFixed(far < 9.95 ? 1 : 0)} m`); set('#r-txt', run1.done ? run1.text : h ? (run1.in ? 'Inside: hold it for 30 s' : 'Get the dot into the box') : 'Land on the spot, nose to the north'); set('#r-x', run1.done ? 'Again' : 'Stop');
+        // seen from above, nose up: the box or the spot, as it lies from the aircraft
+        const k = far > 0 ? (h ? Math.min(46, (far / g.half) * 20) : 46 * Math.min(1, Math.sqrt(far / 100))) / far : 0; const x = (a * sn - b * cs) * k; const y = (a * cs + b * sn) * k;
+        $('#r-box').setAttribute('transform', `translate(${h ? 0 : 999})`); $('#r-dot').setAttribute('cx', h ? -x : x); $('#r-dot').setAttribute('cy', h ? -y : y); $('#r-up').style.display = h ? '' : 'none'; $('#r-h').setAttribute('cy', h ? clamp(-up / g.half, -2, 2) * 20 : 0); $('#f-run').classList.toggle('in', run1.in); $('#f-run').classList.toggle('hov', h);
+      }
       const w = m.stop || m.warn; const el = $('#f-warn'); el.hidden = !w; note(); if (w) { set('#f-warn b', w); $('#f-again').hidden = !(m.stop || m.warn === 'Hard landing'); }
     },
     /** True when the key belongs to Fly mode. */
@@ -82,7 +106,7 @@ export function makeFly({$, onInput, camera, look, sound}) {
       if (k === 'shift') { key.shift = down; return false; }
       if (['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { key[k] = down; e.preventDefault(); return true; }
       if (!down || e.repeat) return false;
-      if (k === 'e') api.power(); else if (k === 'q') api.assist(!c.assist); else if (k === 'r') api.reset(); else if (k === 'c') camera(); else if (k === 'm') sound(); else return false;
+      if (k === 'e') api.power(); else if (k === 'q') api.assist(!c.assist); else if (k === 'r') api.reset(); else if (k === 'c') camera(); else if (k === 'v') camera('pilot'); else if (k === 'm') sound(); else if (k === '1' || k === '2') api.challenge(k === '1' ? 'hover' : 'land'); else return false;
       return true;
     },
     release() { for (const k in key) delete key[k]; for (const k in drag) delete drag[k]; },
@@ -139,6 +163,8 @@ export function makeFly({$, onInput, camera, look, sound}) {
   // a clicked button would keep the focus ring while the keys fly the aircraft
   $('.fctl').addEventListener('click', (e) => { if (e.detail) e.target.closest('button')?.blur(); });
   $('#f-power').addEventListener('click', () => api.power()); $('#f-assist').addEventListener('click', () => api.assist(true)); $('#f-raw').addEventListener('click', () => api.assist(false));
+  for (const b of document.querySelectorAll('[data-ch]')) b.addEventListener('click', (e) => { api.challenge(b.dataset.ch); if (e.detail) b.blur(); });
+  $('#r-x').addEventListener('click', (e) => { if (run1?.done) api.challenge(run1.kind); else { run1 = null; scores(); } if (e.detail) e.target.blur(); });
   for (const id of ['#f-reset', '#f-again']) $(id).addEventListener('click', () => api.reset());
   addEventListener('blur', () => api.release());
   return api;

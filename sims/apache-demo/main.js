@@ -5,7 +5,7 @@ import {K, TIME_SCALE, state} from '../apache-shared/model.js';
 import {WORK} from '../apache-shared/aircraft.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TOUR, TOUR_END, VIEWS} from './script.js';
-import {CHASE, CTL, FLY_SCALE, HUD, KEYS, makeFly} from './fly.js';
+import {CHAL, CHASE, CTL, FLY_SCALE, HUD, KEYS, PILOT, makeFly} from './fly.js';
 import {PANEL, makeSetup} from './setup.js';
 import {makeSound} from '../apache-shared/sound.js';
 
@@ -20,7 +20,7 @@ const $ = (s) => document.querySelector(s);
 const TAU = Math.PI * 2;
 
 const app = $('#app');
-app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"></div>
+app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><svg id="ih" style="display:none" aria-hidden="true"><path id="ih-hz"/><path id="ih-n" d="M-18 0H-8L-4 6L0 0L4 6L8 0H18"/><g id="ih-p"><circle r="6"/><path d="M-14 0H-6M6 0H14M0-6V-12"/></g><text id="ih-t"/><text id="ih-d"/><text id="ih-a"/><text id="ih-h"/></svg><div id="labels"></div>
 <div id="ui">
  <div class="head"><h1>AH-64D Apache Longbow</h1><div class="rpm"><b id="rpm">0</b><span>rpm<br>main rotor</span></div><p class="scale" id="scale"></p></div>
  <div class="data"><dl>
@@ -30,10 +30,11 @@ app.innerHTML = `<canvas id="gl"></canvas><svg id="notes"></svg><div id="labels"
   <dt>Blade pitch</dt><dd id="d-pitch"></dd><dt>Engine output</dt><dd id="d-eng"></dd><dt>Into transmission</dt><dd id="d-inp"></dd>
   <dt>Tail rotor</dt><dd id="d-tail"></dd><dt>Blade tip speed</dt><dd id="d-tip"></dd></dl></div>
  ${HUD}
+ ${CHAL}
  <div class="tour"><button id="fly" aria-pressed="false">Fly</button><button id="tour"></button></div>
  <div class="parts" role="group" aria-label="Subsystems">${Object.entries(SYS).map(([k, v]) => `<button data-sys="${k}" aria-pressed="false">${v.name}</button>`).join('')}
   <div class="modes" hidden><button data-mode="open" aria-pressed="true">Open</button><button data-mode="ghost" aria-pressed="false">Isolate</button><button data-mode="hide" aria-pressed="false">Alone</button></div></div>
- <div class="views" role="group" aria-label="Camera views"><button data-view="chase" class="infly" aria-pressed="false">${CHASE.label}</button>${Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
+ <div class="views" role="group" aria-label="Camera views"><button data-view="chase" class="infly" aria-pressed="false">${CHASE.label}</button><button data-view="pilot" class="infly" aria-pressed="false">${PILOT.label}</button>${Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
  <div class="draw"><canvas id="draw"></canvas></div>
  <div class="ctl"><button id="start">Start-up</button>
   <label><span>Rotor, then collective <em id="v-s"></em></span><input id="s" type="range" min="0" max="1" step="0.001" value="1" aria-label="Rotor speed, then collective"></label>
@@ -106,7 +107,7 @@ const slew = {az: 0, el: 0};
 let tscale = 20;
 let running = false; // the start-up sequence
 let flying = 0; // 0 study, 1 settling onto the pad, 2 flying
-const viewOf = (k) => (k === 'chase' ? CHASE : VIEWS[k]);
+const viewOf = (k) => (k === 'chase' ? CHASE : k === 'pilot' ? PILOT : VIEWS[k]);
 
 const press = (el, on) => el.setAttribute('aria-pressed', String(!!on));
 const sync = () => {
@@ -301,7 +302,7 @@ $('#help').addEventListener('click', () => { takeOver(); keys($('#keys').hidden)
 canvas.addEventListener('pointerdown', () => keys(false));
 addEventListener('keydown', (e) => { takeOver(); if (setup.key(e)) return; if (flying === 2 && pilot.key(e, true)) return; if (e.key === 'Escape') keys(false); if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'h') document.body.classList.toggle('clean'); });
 addEventListener('keyup', (e) => { if (flying === 2) { pilot.key(e, false); lastInput = T; } });
-const pilot = makeFly({$, onInput: () => takeOver(), sound, camera: () => act.view(view === 'chase' ? 'hero' : 'chase'), look: (x, y) => { off.az -= x * 70; off.el = clamp(off.el + y * 45, -40, 80); }});
+const pilot = makeFly({$, onInput: () => takeOver(), sound, camera: (k) => act.view(k ? (view === k ? 'chase' : k) : view === 'chase' ? 'hero' : 'chase'), look: (x, y) => { off.az -= x * 70; off.el = clamp(off.el + y * 45 * (view === 'pilot' ? -1 : 1), -40, 80); }});
 const setup = makeSetup({$, io: pilot.io, onInput: () => takeOver(), onOpen: () => keys(false)});
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
@@ -330,6 +331,17 @@ const perf = {n: 0, sum: 0, slow: 0, age: 0, fps: 0};
 const FLOOR = [45, 40, 32, 26]; // step down when the real frame rate stays under this
 let last = performance.now(); let frames = 0; let tourDue = INTRO + 0.6;
 const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+// what the pilot sees projected in front of the eye: the numbers stay in the middle, the horizon, the nose and the flight path lie where they really are
+const ih = $('#ih'); const iv = st.camera.position.clone();
+const at3 = (x, y, z) => { const n = Math.hypot(x, y, z); return st.project(iv.set(x / n, y / n, z / n).multiplyScalar(900).add(st.camera.position)); };
+const eyeHud = (m, on) => {
+  ih.style.display = on ? '' : 'none'; if (!on) return; const q = pilot.s; const cx = size.w / 2; const cy = size.h * (size.phone ? 0.4 : 0.36); const gap = size.phone ? 96 : 160; const g = st.camera.getWorldDirection(iv).clone(); const a = Math.atan2(g.z, g.x);
+  const L = at3(Math.cos(a - 0.16), 0, Math.sin(a - 0.16)); const R = at3(Math.cos(a + 0.16), 0, Math.sin(a + 0.16)); $('#ih-hz').setAttribute('d', L && R ? `M${L}L${R}` : ''); // level, whatever the aircraft does
+  const N = at3(-Math.cos(q.psi) * Math.cos(q.th), Math.sin(q.th), -Math.sin(q.psi) * Math.cos(q.th)); $('#ih-n').setAttribute('transform', N ? `translate(${N})` : 'translate(-99)');
+  const v = Math.hypot(q.vn, q.ve, q.vh); const P = v > 2 ? at3(-q.vn, q.vh, -q.ve) : null; $('#ih-p').setAttribute('transform', P ? `translate(${P})` : 'translate(-99)');
+  const t = {a: [cx - gap, cy, `${n0(m.air / 0.514444)} kt`], h: [cx + gap, cy, `${n0(m.agl / 0.3048)} ft`], t: [cx - gap, cy - 90, `${n0(m.torque)}%`], d: [cx, cy - 90, `${String(n0(m.heading) % 360).padStart(3, '0')}°`]};
+  for (const k in t) { const e = $(`#ih-${k}`); e.setAttribute('x', t[k][0]); e.setAttribute('y', t[k][1]); if (e.textContent !== t[k][2]) e.textContent = t[k][2]; }
+};
 const panels = (m) => {
   set('#rpm', n0(m.rotor)); const up = running || (flying === 2 && pilot.c.power && pilot.s.start < 1 && pilot.s.ground);
   set('#scale', up ? 'Start-up, simulation pacing' : `Rotor drawn at 1/${Math.round(tscale)} speed`);
@@ -394,10 +406,11 @@ const frame = (now) => {
   for (const k of ['az', 'el', 'd', 'fov']) smooth(cam, k, goal[k], dt, tm);
   for (let i = 0; i < 3; i++) smooth(cam.t, i, V.t[i] + (i === 1 ? explode * 0.9 : i === 0 ? explode * (sys ? 0 : 1.2) : 0), dt, tm);
   const shot = air ? {...cam, t: [cam.t[0] + clamp(m.drift[0] * 0.1, -2, 4), cam.t[1] - clamp(m.climb * 0.12, -0.6, 0.6), cam.t[2] + clamp(m.drift[1] * 0.1, -2, 2)], sx: 0.01, sy: size.phone ? -0.1 : -0.075} : {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - m.height) * 0.86, cam.t[2] - fly.z * 0.86], sx: size.phone ? 0 : 0.02, sy: size.phone ? (sys ? -0.02 : -0.08) : -0.055};
+  if (air && view === 'pilot') { off.az = clamp(off.az, -130, 130); shot.eye = {p: V.eye, az: -off.az, el: -off.el - 4, fov: clamp(62 * off.k * lerp(1, 1.25, clamp(portrait - 1)), 28, 88)}; }
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
   const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
-  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null}, shot);
+  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null, box: air ? pilot.box() : null}, shot); eyeHud(m, !!shot.eye);
   if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;

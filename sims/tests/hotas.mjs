@@ -53,6 +53,12 @@ async function open({w = 1600, h = 900, touch = false, plugged, before, q = 'idl
   await btn('stick', 3); ok('paddle: Raw', await p.evaluate(() => !LIVE.pilot.c.assist)); await btn('stick', 3); ok('paddle: Assist', await p.evaluate(() => LIVE.pilot.c.assist));
   await btn('stick', 2); ok('camera button: study view', await p.locator('[data-view=hero]').getAttribute('aria-pressed') === 'true'); await btn('stick', 2); ok('camera button: chase view', await p.locator('[data-view=chase]').getAttribute('aria-pressed') === 'true');
   await p.waitForTimeout(4000); const az = await p.evaluate(() => LIVE.cam.az); await ax('stick', 9, -1 + 2 * (2 / 7)); await p.waitForTimeout(900); await ax('stick', 9, 3.28571); const az1 = await p.evaluate(() => LIVE.cam.az); ok('hat looks around', Math.abs(az1 - az) > 15, `${(az1 - az).toFixed(0)}°`);
+  { // from the pilot's seat: hat up looks up, hat right looks right
+    const dir = () => p.evaluate(() => { const c = LIVE.st.camera; const R = LIVE.st.craft.root.matrixWorld.clone().invert(); const v = c.getWorldDirection(c.position.clone()).transformDirection(R); return v.toArray(); });
+    await p.evaluate(() => LIVE.act.view('pilot')); await p.waitForTimeout(300); const d0 = await dir(); await ax('stick', 9, -1); await p.waitForTimeout(500); await ax('stick', 9, 3.28571); await p.waitForTimeout(100); const d1 = await dir();
+    await ax('stick', 9, -1 + 2 * (2 / 7)); await p.waitForTimeout(500); await ax('stick', 9, 3.28571); await p.waitForTimeout(100); const d2 = await dir(); await p.evaluate(() => LIVE.act.view('chase')); await p.waitForTimeout(200);
+    ok('pilot camera: hat up looks up, hat right looks right', d1[1] > d0[1] + 0.1 && d2[2] < d1[2] - 0.2, `${d0.map((x) => x.toFixed(2))} / ${d1.map((x) => x.toFixed(2))} / ${d2.map((x) => x.toFixed(2))}`);
+  }
   await btn('throttle', 14); ok('a short press does not stop the engines in the air', await p.evaluate(() => !!LIVE.pilot.c.power), await note()); await btn('stick', 4); ok('nor leave for the pad', (await st()).ground === 0);
 
   console.log('--- landing and wheel brakes');

@@ -96,6 +96,8 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   shade.receiveShadow = true;
   scene.add(shade);
 
+  // the 3 m hover box, seen through the aircraft
+  const cube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3, 3, 3)), new THREE.LineBasicMaterial({color: '#1b1e1f', depthTest: false, transparent: true, toneMapped: false})); cube.visible = false; cube.renderOrder = 20; scene.add(cube);
   const ground = makeGround({paper: PAPER, sun: SUN}); scene.add(ground.root);
   const craft = buildAircraft({texSize});
   scene.add(craft.root);
@@ -109,7 +111,8 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   };
   const bg = new THREE.Color();
   let tick = 0; let shadowEvery = 1; const fill = new THREE.AmbientLight('#eef2f4', 0); scene.add(fill);
-  const c = new V3();
+  const c = new V3(); const eyeQ = new THREE.Quaternion(); const eyeE = new THREE.Euler(); const HALF = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI / 2); // a camera looks along -z, the aircraft along -x
+  // cam.eye: {p, az, el, fov}: a head inside the aircraft, p in aircraft metres, az to the right and el up, in degrees. Or an orbit:
   // cam: {t: [x, y, z] in aircraft metres, az, el (degrees; az 0 looks at the nose, 90 at the port side), d, fov, sx, sy, follow 0..1}
   const frame = (view, cam) => {
     craft.pose(view);
@@ -124,9 +127,15 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     camera.position.set(c.x - Math.cos(az) * Math.cos(el) * cam.d, c.y + Math.sin(el) * cam.d, c.z + Math.sin(az) * Math.cos(el) * cam.d);
     if (cam.floorClamp !== false && camera.position.y < 0.12) camera.position.y = 0.12;
     camera.lookAt(c);
+    if (cam.eye) {
+      const e = cam.eye; camera.fov = e.fov; camera.near = 0.1; craft.root.updateMatrixWorld(true);
+      camera.position.set(...e.p).applyMatrix4(craft.root.matrixWorld); camera.quaternion.setFromRotationMatrix(craft.root.matrixWorld).multiply(HALF).multiply(eyeQ.setFromEuler(eyeE.set((e.el * Math.PI) / 180, (-e.az * Math.PI) / 180, 0, 'YXZ')));
+    }
     camera.setViewOffset(size.w, size.h, -(cam.sx ?? 0) * size.w, -(cam.sy ?? 0) * size.h, size.w, size.h);
     camera.updateMatrixWorld();
     const th = view.thermal || 0;
+    cube.visible = !!view.box; if (view.box) { cube.position.set(...view.box.at); cube.material.opacity = view.box.in ? 1 : 0.45; cube.material.color.set(th > 0.5 ? '#f1f2f0' : '#1b1e1f'); }
+    if (glassOff !== !!cam.eye) { glassOff = !!cam.eye; for (const m of craft.meshes) if (m.userData.cls === 'glass') m.layers.set(glassOff ? 1 : 0); } // from the seat the panes are clear
     bg.copy(PAPER).lerp(NIGHT, th);
     scene.background.copy(bg); floorMat.uniforms.uBg.value.copy(bg);
     floorMat.uniforms.uInk.value.set('#b9beba').lerp(new THREE.Color('#22282a'), th);
@@ -152,7 +161,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     renderer.shadowMap.needsUpdate = tick++ % shadowEvery === 0;
     composer.render();
   };
-  let ao = true; let isLite = false;
+  let ao = true; let isLite = false; let glassOff = false;
   const pv = new V3();
   const project = (p) => { pv.copy(p).project(camera); return pv.z > 1 ? null : [(pv.x * 0.5 + 0.5) * size.w, (-pv.y * 0.5 + 0.5) * size.h]; };
   const setQuality = ({samples: n, ao: a, shadow, every: se, lite, detail, shadeDetail, dust}) => {

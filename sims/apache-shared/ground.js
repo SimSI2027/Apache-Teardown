@@ -2,8 +2,8 @@
 // Land and marks are one shader (stage.js puts GLSL into the floor). Everything that stands up is one mesh, its shadows a second, the dust a third.
 // Page axes: north is -x, west is +z, metres.
 import * as THREE from 'three';
+import {SPOT} from './challenge.js';
 
-export const SPOT = {x: -62, z: -27, r: 7}; // the marked landing spot: 62 m north and 27 m east of the pad, arrow to the north
 const rand = (s) => () => ((s = (s * 48271) % 2147483647) / 2147483647);
 
 /** 256 x 256 repeating noise: r fine grain, g soft patches, b tufts. */

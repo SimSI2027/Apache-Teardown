@@ -200,6 +200,8 @@ Checks against published numbers:
 
 Engines off: from 70 kt, 720 ft Assist touches down at 0.5 m/s and 37 kt. From a hover between about 15 and 800 ft it lands hard: there is no speed to trade and too little height to gain any. Real helicopters have such a zone too; its size here is the model's, not a published chart.
 
+Challenges (all limits and weights invented): the hover box is a 3 m cube for the centre of gravity, wheels 10 ft over the pad, 30 s without leaving it; the score is 100 less the mean distance from the middle. The landing starts 98 m away at 66 ft: 50 points for distance (0 at 7 m), 30 for sink rate (0 at 2.4 m/s), 20 for heading (0 at 30° off).
+
 Rules that are not physics: the collective stays down on the ground until 90% rotor speed, and flight pauses past 70° of bank or 55° of pitch.
 The Apache has wheels, not skids: two main wheels and a tail wheel. The parking brake is on unless a visitor with toe brakes lets it off; then the wheels roll (2% drag, approx.), each main wheel has its own brake and the tail wheel swivels.
 With a real throttle lever in Assist, the lever is the collective and Assist adds or takes at most 4% (invented) to damp the climb and hold the height.

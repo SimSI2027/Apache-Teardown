@@ -41,3 +41,21 @@ Not from the probe:
 - Toe brakes: no movement arrived. Layout from Thrustmaster's TARGET files (X right, Y left); pressed is taken to be -1, as TFRP owners report. **Unverified on ED's pedals.**
 - No button was pressed either. Button numbers are from Thrustmaster's TARGET files (`defines.tmh`); the 9 switches above match them.
 - Forward on the stick is taken to be -1, the normal joystick direction. Each control has an Invert button.
+
+## 3. Feel
+
+`node sims/tests/feel.mjs`: a simulated pilot (sees 0.2 s late, hand takes 0.12 s, trembles) hovers for 90 s in Raw through the real input code.
+
+| Cyclic curve, dead zone | Hand trembles 1% | 2% | 4% | 8% |
+|---|---|---|---|---|
+| 0%, 1% | 1.3°/s | 2.2 | 4.2 | 7.6 |
+| 35%, 1% | 1.6°/s | 1.7 | 3.6 | 5.3 |
+| 50%, 1% | 1.6°/s | 1.6 | 3.2 | 4.4 |
+| 35%, 6% | 2.0°/s | | | |
+
+(roll and pitch rate, lower is calmer)
+
+- A wide dead zone is worse than a small one: the hand has to jump across it. Warthog stick: 1%, other sticks 3%.
+- Cyclic curve 40%: calmer with a rough hand, nearly the same with a steady one. Full stick is still full control.
+- Pedals: dead zone 5%, curve 20%, and the middle value of the last 0.12 s. With ED's recorded ±0.1 of noise the nose moves at about 1°/s.
+- Collective: the lever's position, with a 30% curve so the middle of the travel, where it hovers, is finer.

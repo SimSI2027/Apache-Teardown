@@ -71,6 +71,10 @@ Decisions: the Apache has wheels, not skids, so contact is three wheels with bra
 - The Fly clip (`sims/apache-fly`) is the flight model flown by a script. It runs faster than real time; the factor is printed on screen (3.2x for the start-up, 1.6x after). Its hover slides sideways on purpose, so the drift shows.
 - Two film labels used to slide under the number panel. Fixed. Encoder names are now stripped from the files.
 
+- Release v1.2 is out with 3 videos. All links answer.
+- Privacy audit again: all 20 commits are ED with the noreply email. Tracked files, whole history, commit messages, release notes, live page, pictures and the videos of all 3 releases: 0 hits for real names, personal emails or the machine name.
+- The audit found one Windows user path in `sfx/synth.py`. It came with the upstream kit and is not from this computer. It now finds ffmpeg on the PATH. The old line stays in the first commit; removing it there would need a history rewrite.
+
 ## Earlier runs
 
 ## Report, overnight run of 2026-12-02 (22:23 to 23:55)

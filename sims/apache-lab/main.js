@@ -14,6 +14,7 @@ size();
 const flat = {
   in: new THREE.MeshBasicMaterial({color: '#ff0000', side: THREE.DoubleSide}), out: new THREE.MeshBasicMaterial({color: '#0000ff', side: THREE.DoubleSide}),
 };
+const tele = new THREE.PerspectiveCamera(1, 1, 100, 400);
 const ortho = new THREE.OrthographicCamera(-9, 9, 5, -5, 0.1, 100);
 
 window.LAB = {
@@ -47,6 +48,13 @@ window.LAB = {
       if (cam.ortho === 'side') { ortho.position.set(cx - 4.96, cy, 40); ortho.lookAt(cx - 4.96, cy, 0); } else { ortho.position.set(-40, cy, cx); ortho.lookAt(0, cy, cx); }
       ortho.updateMatrixWorld();
       c = ortho;
+    } else if (cam.photo) {
+      // the camera a reference photo was taken with (ref/frontcam.json): yaw, el, roll in radians, F in px per radian, aimed at (4.96, cy, cz)
+      const q = cam.photo;
+      const f = new THREE.Vector3(Math.cos(q.el) * Math.cos(q.yaw), -Math.sin(q.el), Math.cos(q.el) * Math.sin(q.yaw));
+      tele.fov = (2 * Math.atan(innerHeight / 2 / q.F) * 180) / Math.PI; tele.aspect = innerWidth / innerHeight; tele.updateProjectionMatrix();
+      const t = new THREE.Vector3(0, q.cy, q.cz); tele.position.copy(t).addScaledVector(f, -q.D); tele.lookAt(t); tele.rotateZ(q.roll); tele.updateMatrixWorld();
+      c = tele;
     } else { st.frame(v, cam); for (const m of st.craft.meshes) { const k = m.userData.cls; m.material = mode === 'id' && k === 'in' ? flat.in : flat.out; } }
     st.renderer.setRenderTarget(null);
     st.renderer.render(st.scene, c);

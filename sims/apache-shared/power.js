@@ -9,7 +9,7 @@ const X = V(1, 0, 0);
 const Y = V(0, 1, 0);
 const Z = V(0, 0, 1);
 const M = V(4.96, 0, 0); // main transmission axis
-const EY = 2.28; // engine axis
+const EY = 2.4; // engine axis, off the front photo (the intake barrel's centre is at 2.46)
 const EZ = 1.04;
 // inside the main transmission (drawn, not labelled): bevel 29/94, helical 52/141, sun 48, planets 45, ring 138
 const SUN = 1 + 138 / 48;
@@ -71,28 +71,28 @@ export function buildPower(node) {
     // nose gearbox: shaft in from the engine, turned 90° inboard
     node(`ngb${n}`, {inside: true, ex: [-0.75, 0.3, 1.35 * sd], open: {engines: [-0.85 * out, 0, 0.3 * out]}}, (p) => {
       p.side = sd;
-      const c = V(5.1, 2.33, EZ);
+      const c = V(5.1, 2.43, EZ);
       p.lathe('gearbox', [[-0.13, 0], [-0.13, 0.07], [-0.1, 0.12], [0.02, 0.135], [0.09, 0.13], [0.1, 0.155], [0.125, 0.155], [0.13, 0.06]], c, X, 30);
       p.lathe('gearbox', [[0, 0.1], [0.12, 0.1], [0.14, 0.125], [0.16, 0.125], [0.16, 0.05]], c, V(0, 0, -1), 26);
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; p.box('gearbox', 0.16, 0.03, 0.008, c.x - 0.04, c.y + Math.cos(a) * 0.135, c.z + Math.sin(a) * 0.135, a, 0, 0); }
       p.bolts('steel', c.clone().add(V(0.125, 0, 0)), X, 0.142, 14, 0.007, 0.01);
-      p.tube('line', [[5.06, 2.2, EZ], [5.1, 2.12, EZ - 0.1], [5.12, 2.14, EZ - 0.3]], 0.01, 12);
+      p.tube('line', [[5.06, 2.3, EZ], [5.1, 2.22, EZ - 0.1], [5.12, 2.24, EZ - 0.3]], 0.01, 12);
     });
     const ft = sd > 0 ? '|engine' : '';
     node(`ngbFair${n}`, {panel: sd > 0, cut: sd > 0 ? 'engine' : undefined, ex: [-1.25, 0.35, 1.55 * sd]}, (p) => {
       p.side = sd;
-      const c = V(0, 2.33, EZ);
+      const c = V(0, 2.44, EZ);
       // round barrel with a rolled lip and a recessed grille
       p.lathe(`skin${ft}`, [[5.24, 0.17], [5.22, 0.195], [5.0, 0.2], [4.93, 0.185], [4.895, 0.155], [4.9, 0.135], [4.95, 0.13]].reverse(), c, X, 40);
       p.lathe(`dark${ft}`, [[4.95, 0], [4.95, 0.132]], c, X, 24);
-      for (let i = -3; i <= 3; i++) p.box(`antenna${ft}`, 0.012, 0.008, 2 * Math.sqrt(0.0165 - (i * 0.034) ** 2), 4.942, 2.33 + i * 0.034, EZ);
-      p.lathe(`skin${ft}`, [[0.1, 0.125], [0.46, 0.14]], V(5.1, 2.33, EZ), V(0, 0, -1), 24);
+      for (let i = -3; i <= 3; i++) p.box(`antenna${ft}`, 0.012, 0.008, 2 * Math.sqrt(0.0165 - (i * 0.034) ** 2), 4.942, 2.44 + i * 0.034, EZ);
+      p.lathe(`skin${ft}`, [[0.1, 0.125], [0.46, 0.14]], V(5.1, 2.44, EZ), V(0, 0, -1), 24);
     });
-    node(`input${n}`, {ex: [0, 0.62, 0.75 * sd], spins: [{k: 'input', at: V(5.08, 2.34, 0), axis: Z, s: -1}]}, (p) => {
+    node(`input${n}`, {ex: [0, 0.62, 0.75 * sd], spins: [{k: 'input', at: V(5.08, 2.43, 0), axis: Z, s: -1}]}, (p) => {
       p.side = sd;
-      p.lathe('steel|input', [[0.44, 0], [0.44, 0.085], [0.455, 0.085], [0.46, 0.05], [0.78, 0.05], [0.785, 0.085], [0.8, 0.085], [0.8, 0]], V(5.08, 2.34, 0), Z, 26);
-      for (const z of [0.48, 0.5, 0.74, 0.76]) p.torus('steel|input', 0.066, 0.006, V(5.08, 2.34, z), Z, 24, 5);
-      p.box('dark', 0.006, 0.02, 0.24, 5.08, 2.39, 0.62);
+      p.lathe('steel|input', [[0.44, 0], [0.44, 0.085], [0.455, 0.085], [0.46, 0.05], [0.78, 0.05], [0.785, 0.085], [0.8, 0.085], [0.8, 0]], V(5.08, 2.43, 0), Z, 26);
+      for (const z of [0.48, 0.5, 0.74, 0.76]) p.torus('steel|input', 0.066, 0.006, V(5.08, 2.43, z), Z, 24, 5);
+      p.box('dark', 0.006, 0.02, 0.24, 5.08, 2.48, 0.62);
     });
   }
   // ---------------------------------------------------------------- main transmission
@@ -117,7 +117,7 @@ export function buildPower(node) {
     p.bolts('steel', V(M.x, 2.535, 0), Y, 0.39, 28, 0.008, 0.012); p.bolts('steel', V(M.x, 2.87, 0), Y, 0.27, 20, 0.008, 0.012);
     // input bosses at each side, tail take-off aft, accessories forward and below
     for (const s of [1, -1]) {
-      p.lathe('gearbox', [[0, 0.17], [0.1, 0.14], [0.11, 0.16], [0.13, 0.16], [0.13, 0.08]], V(5.06, 2.34, s * 0.34), V(0, 0, s), 26); p.bolts('steel', V(5.06, 2.34, s * 0.47), V(0, 0, s), 0.145, 12, 0.007, 0.01);
+      p.lathe('gearbox', [[0, 0.17], [0.1, 0.14], [0.11, 0.16], [0.13, 0.16], [0.13, 0.08]], V(5.06, 2.43, s * 0.34), V(0, 0, s), 26); p.bolts('steel', V(5.06, 2.43, s * 0.47), V(0, 0, s), 0.145, 12, 0.007, 0.01);
       p.cyl('dark', V(4.62, 2.2, s * 0.2), V(4.36, 2.2, s * 0.2), 0.085, 0.085, 20); p.cyl('steel', V(4.4, 2.2, s * 0.2), V(4.36, 2.2, s * 0.2), 0.09, 0.09, 20); p.n('generators');
       p.cyl('line', V(4.66, 2.44, s * 0.24), V(4.5, 2.44, s * 0.24), 0.045, 0.045, 14); p.rbox('gearbox', 0.1, 0.1, 0.1, 0.015, 4.46, 2.44, s * 0.24); p.n('hydraulic pumps');
       p.cyl('dark', V(4.8, 2.05, s * 0.4), V(4.8, 1.92, s * 0.4), 0.04, 0.04, 12); p.n('filters');

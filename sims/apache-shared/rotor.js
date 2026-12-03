@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import {V, clamp, lerp} from './geo.js';
 
 export const HUB = V(4.96, 3.6, 0);
+// the whole rotor system stands this much higher: 3.73 m, between the AH-64A drawing (3.60) and the AH-64D front photo (3.80)
+export const LIFT = 0.13;
 export const TAIL = V(14.03, 3.0, 0.7);
 const Y = V(0, 1, 0);
 
@@ -25,7 +27,8 @@ function blade(p, mat, r0, r1, n, prof, at) {
   for (const [r, f] of [[r0, true], [r1, false]]) p.shell(mat, mat, (v, u) => pt(true)(r, v).lerp(pt(false)(r, v), u), 0, 1, 10, 0, 1, 1, 0, f);
 }
 
-export function buildRotor(node) {
+export function buildRotor(add) {
+  const node = (n, o, f) => add(n, {...o, dy: LIFT}, f);
   const rotSpin = [{k: 'rotor', at: HUB, axis: Y}];
   // ---------------------------------------------------------------- fixed parts
   node('mast', {ex: [0, 1.35, 0]}, (p) => {
@@ -35,21 +38,23 @@ export function buildRotor(node) {
   });
   node('derot', {ex: [0, 2.35, 0], open: {head: [0, 0.3, 0]}}, (p) => {
     // the stand for the radome: fixed, it comes up through the hollow hub
-    p.lathe('head', [[0, 0.1], [0.1, 0.1], [0.11, 0.18], [0.13, 0.19], [0.3, 0.19], [0.31, 0.21], [0.35, 0.21], [0.36, 0.15], [0.42, 0.14]], V(4.96, 3.72, 0), Y, 36);
-    p.bolts('steel', V(4.96, 4.07, 0), Y, 0.175, 20, 0.008, 0.01);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; p.box('head', 0.012, 0.14, 0.02, 4.96 + Math.cos(a) * 0.195, 3.93, Math.sin(a) * 0.195, 0, -a, 0); }
-    p.rbox('box', 0.16, 0.17, 0.13, 0.015, 4.84, 4.22, 0.13); p.rbox('box', 0.2, 0.12, 0.16, 0.015, 5.09, 4.21, -0.1); p.rbox('dark', 0.13, 0.1, 0.12, 0.01, 5.0, 4.22, 0.16);
-    for (const a of [0.4, 1.7, 2.9, 4.2, 5.4]) p.tube('hose', [[4.96 + Math.cos(a) * 0.15, 4.1, Math.sin(a) * 0.15], [4.96 + Math.cos(a) * 0.24, 4.18, Math.sin(a) * 0.24], [4.96 + Math.cos(a + 0.3) * 0.2, 4.32, Math.sin(a + 0.3) * 0.2]], 0.012, 12);
-    p.cyl('head', V(4.96, 4.12, 0), V(4.96, 4.36, 0), 0.12, 0.2, 20);
+    p.lathe('head', [[0, 0.125], [0.17, 0.125], [0.175, 0.16], [0.34, 0.16], [0.35, 0.19], [0.41, 0.195], [0.42, 0.13], [0.6, 0.125]], V(4.96, 3.72, 0), Y, 36);
+    p.bolts('steel', V(4.96, 4.125, 0), Y, 0.175, 20, 0.008, 0.01);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; p.box('head', 0.012, 0.12, 0.02, 4.96 + Math.cos(a) * 0.165, 3.97, Math.sin(a) * 0.165, 0, -a, 0); }
+    p.rbox('box', 0.1, 0.13, 0.1, 0.015, 4.85, 4.25, 0.1); p.rbox('box', 0.11, 0.12, 0.11, 0.015, 5.07, 4.23, -0.09); p.rbox('dark', 0.1, 0.1, 0.09, 0.01, 5.0, 4.24, 0.13);
+    for (const a of [0.4, 1.7, 2.9, 4.2, 5.4]) p.tube('hose', [[4.96 + Math.cos(a) * 0.15, 4.1, Math.sin(a) * 0.15], [4.96 + Math.cos(a) * 0.21, 4.2, Math.sin(a) * 0.21], [4.96 + Math.cos(a + 0.3) * 0.17, 4.34, Math.sin(a + 0.3) * 0.17]], 0.012, 12);
+    p.cyl('head', V(4.96, 4.28, 0), V(4.96, 4.345, 0), 0.13, 0.24, 24);
+    for (const s of [1, -1]) { p.tube('hose', [[4.96, 4.335, s * 0.4], [4.94, 4.29, s * 0.36], [4.93, 4.28, s * 0.26], [4.95, 4.22, s * 0.21], [4.96, 4.16, s * 0.17]], 0.013, 18); p.cyl('antenna', V(4.96, 4.35, s * 0.41), V(4.96, 4.3, s * 0.41), 0.018, 0.018, 8); p.tube('hose', [[4.9, 4.14, s * 0.17], [4.88, 4.16, s * 0.24], [4.9, 4.2, s * 0.25], [4.92, 4.22, s * 0.18]], 0.013, 12); }
   });
   // radome: a flat round shell, the port half opens
-  const RC = V(4.96, 4.635, 0);
+  // measured off the front photo: 1.31 m across, 0.46 m tall
+  const RC = V(4.96, 4.572, 0);
   const dome = (a, v) => {
     const t = (v - 0.5) * Math.PI; // -90..90
     const cr = Math.cos(t);
     const sr = Math.sin(t);
-    const r = 0.4 + 0.315 * Math.sign(cr) * Math.abs(cr) ** 0.8;
-    return V(RC.x + Math.cos(a) * r * clamp(v * 14), RC.y - 0.315 * Math.sign(sr) * Math.abs(sr) ** 0.9 - (v < 0.1 ? -0.012 * (1 - v * 10) : 0), RC.z + Math.sin(a) * r * clamp(v * 14) * 1);
+    const r = 0.47 + 0.186 * Math.sign(cr) * Math.abs(cr) ** 0.8;
+    return V(RC.x + Math.cos(a) * r * clamp(v * 14), RC.y - 0.228 * Math.sign(sr) * Math.abs(sr) ** 0.9, RC.z + Math.sin(a) * r * clamp(v * 14) * 1);
   };
   node('radomeP', {panel: true, cut: 'radome', ex: [-0.1, 3.75, 0.55], open: {head: [0, 0.42, 0.0]}}, (p) => p.shell('skin2|radome', 'dark|radome', dome, 0.35, Math.PI - 0.25, 30, 0, 0.82, 26, 0.022, false, 'skin2|radome'));
   node('radomeS', {ex: [0, 3.35, -0.3], open: {head: [0, 0.42, 0]}}, (p) => {
@@ -58,30 +63,30 @@ export function buildRotor(node) {
     for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283; const q = dome(a, 0.8); p.cyl('antenna', q, q.clone().add(V(Math.cos(a) * 0.004, -0.003, Math.sin(a) * 0.004)), 0.008, 0.007, 6); }
   });
   node('radar', {ex: [0, 3.05, 0], open: {head: [0, 0.42, 0]}}, (p) => {
-    p.lathe('rib', [[0, 0.3], [0.02, 0.34], [0.04, 0.34], [0.05, 0.1], [0.12, 0.1]], V(4.96, 4.36, 0), Y, 32);
+    p.lathe('rib', [[0, 0.3], [0.02, 0.34], [0.04, 0.34], [0.05, 0.1], [0.12, 0.1]], V(4.96, 4.355, 0), Y, 32);
     // antenna slab on its turntable, electronics behind it
-    p.rbox('box', 0.06, 0.2, 0.98, 0.015, 4.84, 4.65, 0, 0, 0.5, 0.1);
-    for (let i = 0; i < 11; i++) p.box('line', 0.008, 0.17, 0.012, 4.805 + (i - 5) * 0.0405, 4.655, (5 - i) * 0.074 + 0.02, 0, 0.5, 0.1);
-    p.rbox('dark', 0.26, 0.2, 0.3, 0.015, 5.12, 4.62, -0.12); p.rbox('box', 0.22, 0.24, 0.22, 0.015, 5.08, 4.64, 0.2); p.rbox('armour', 0.16, 0.12, 0.2, 0.01, 5.3, 4.58, 0.08);
-    p.tube('line', [[5.15, 4.76, 0.2], [5.28, 4.85, 0.16], [5.4, 4.74, 0.0], [5.36, 4.52, -0.08]], 0.035, 20, 10);
-    for (const z of [-0.2, 0, 0.14]) p.tube('wire', [[5.0, 4.5, z], [5.02, 4.46, z + 0.04], [4.96, 4.42, z * 0.4]], 0.01, 10);
+    p.rbox('box', 0.06, 0.2, 0.98, 0.015, 4.84, 4.58, 0, 0, 0.5, 0.1);
+    for (let i = 0; i < 11; i++) p.box('line', 0.008, 0.17, 0.012, 4.805 + (i - 5) * 0.0405, 4.585, (5 - i) * 0.074 + 0.02, 0, 0.5, 0.1);
+    p.rbox('dark', 0.26, 0.2, 0.3, 0.015, 5.12, 4.56, -0.12); p.rbox('box', 0.22, 0.22, 0.22, 0.015, 5.08, 4.57, 0.2); p.rbox('armour', 0.16, 0.12, 0.2, 0.01, 5.3, 4.53, 0.08);
+    p.tube('line', [[5.15, 4.67, 0.2], [5.28, 4.71, 0.16], [5.4, 4.65, 0.0], [5.36, 4.49, -0.08]], 0.035, 20, 10);
+    for (const z of [-0.2, 0, 0.14]) p.tube('wire', [[5.0, 4.47, z], [5.02, 4.43, z + 0.04], [4.96, 4.39, z * 0.4]], 0.01, 10);
     p.n('radar boxes', 4);
   });
   // ---------------------------------------------------------------- swashplate: the lower ring stands still, the upper ring turns
   const lift = (S) => new THREE.Matrix4().makeTranslation(0, (S.coll / 63) * 0.05 - 0.02, 0);
   node('swashFixed', {ex: [0, 1.55, 0], local: lift}, (p) => {
-    p.lathe('head', [[0, 0.24], [0, 0.36], [0.02, 0.385], [0.06, 0.385], [0.08, 0.34], [0.08, 0.24], [0, 0.24]], V(4.96, 3.16, 0), Y, 40);
-    for (const a of [0.5, 2.6, 4.7]) { p.rbox('head', 0.1, 0.07, 0.07, 0.012, 4.96 + Math.cos(a) * 0.43, 3.15, Math.sin(a) * 0.43, 0, -a); p.n('actuator lugs'); }
+    p.lathe('head', [[0, 0.2], [0, 0.285], [0.02, 0.31], [0.06, 0.31], [0.08, 0.28], [0.08, 0.2], [0, 0.2]], V(4.96, 3.16, 0), Y, 40);
+    for (const a of [0.5, 2.6, 4.7]) { p.rbox('head', 0.1, 0.07, 0.07, 0.012, 4.96 + Math.cos(a) * 0.345, 3.17, Math.sin(a) * 0.345, 0, -a); p.n('actuator lugs'); }
   });
   node('swashTurn', {ex: [0, 1.75, 0], spins: rotSpin, local: lift}, (p) => {
-    p.lathe('head', [[0, 0.2], [0, 0.34], [0.015, 0.37], [0.07, 0.37], [0.1, 0.3], [0.12, 0.2], [0, 0.2]], V(4.96, 3.255, 0), Y, 40);
-    for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2 + 0.62; p.rbox('head', 0.17, 0.05, 0.07, 0.012, 4.96 + Math.cos(a) * 0.41, 3.25, Math.sin(a) * 0.41, 0, -a); }
+    p.lathe('head', [[0, 0.2], [0, 0.31], [0.015, 0.335], [0.07, 0.335], [0.1, 0.28], [0.12, 0.2], [0, 0.2]], V(4.96, 3.255, 0), Y, 40);
+    for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2 + 0.62; p.rbox('head', 0.13, 0.05, 0.07, 0.012, 4.96 + Math.cos(a) * 0.36, 3.28, Math.sin(a) * 0.36, 0, -a); }
     p.bolts('steel', V(4.96, 3.35, 0), Y, 0.28, 16, 0.009, 0.012);
   });
   for (const a of [0.5, 2.6, 4.7]) {
     node('', {ex: [0, 1.2, 0]}, (p) => {
       const q = (r, y) => V(4.96 + Math.cos(a) * r, y, Math.sin(a) * r);
-      p.cyl('steel', q(0.45, 3.16), q(0.5, 2.72), 0.018, 0.018, 10); p.cyl('gearbox', q(0.5, 2.74), q(0.52, 2.3), 0.05, 0.05, 14); p.rbox('gearbox', 0.12, 0.12, 0.1, 0.015, 4.96 + Math.cos(a) * 0.53, 2.28, Math.sin(a) * 0.53, 0, -a);
+      p.cyl('steel', q(0.36, 3.16), q(0.47, 2.72), 0.018, 0.018, 10); p.cyl('gearbox', q(0.47, 2.74), q(0.52, 2.3), 0.05, 0.05, 14); p.rbox('gearbox', 0.12, 0.12, 0.1, 0.015, 4.96 + Math.cos(a) * 0.53, 2.28, Math.sin(a) * 0.53, 0, -a);
       p.tube('line', [q(0.56, 2.62), q(0.62, 2.5), q(0.6, 2.28)], 0.008, 8);
       p.n('actuators'); p.n('control rods', 2);
     });
@@ -122,7 +127,7 @@ export function buildRotor(node) {
       q.cyl('steel', [0, -0.1, 1.02], [0, 0.1, 1.02], 0.032, 0.032, 14);
       // lead-lag link and the blade's root forks
       q.rbox('head', 0.32, 0.12, 0.14, 0.02, 0, 0, 1.13); p.n('lead-lag links');
-      for (const x of [-0.13, 0.13]) { q.cyl('steel', [x, -0.09, 1.14], [x, 0.09, 1.14], 0.024, 0.024, 12); q.cyl('head', [x, -0.07, 1.14], [x, 0.07, 1.14], 0.046, 0.046, 14); }
+      for (const x of [-0.13, 0.13]) { q.cyl('steel', [x, -0.075, 1.14], [x, 0.085, 1.14], 0.022, 0.022, 12); q.cyl('head', [x, -0.055, 1.14], [x, 0.07, 1.14], 0.04, 0.04, 14); }
       // pitch horn
       q.cyl('head', [0.1, -0.03, 0.4], [0.3, -0.06, 0.32], 0.036, 0.026, 10);
       q.rbox('head', 0.05, 0.05, 0.05, 0.01, 0, -0.1, 0.5); p.n('droop stops');
@@ -158,28 +163,28 @@ export function buildRotor(node) {
         return {c, le: lerp(0.12, 0.16, root) - sw, t: lerp(0.1, 0.05, root), tw: (-(9 * Math.PI) / 180) * (r / 7.315 - 0.75), mid: 0};
       }, base);
       const q = P(p);
-      for (const x of [-0.13, 0.13]) q.rbox('head', 0.06, 0.13, 0.44, 0.02, x * 0.75, 0, 1.37);
+      q.rbox('blade', 0.24, 0.1, 0.3, 0.035, 0, 0, 1.3);
       for (let i = 0; i < 8; i++) q.cyl('steel', [0.02 - (i % 2) * 0.1, -0.03, 1.34 + i * 0.045], [0.02 - (i % 2) * 0.1, 0.05, 1.34 + i * 0.045], 0.011, 0.011, 6);
     });
   }
   // ---------------------------------------------------------------- tail rotor
   const Z = V(0, 0, 1);
   const tSpin = [{k: 'tail', at: TAIL, axis: Z, s: -1}];
-  node('tailMast', {ex: [1.1, 0.2, 1.0], open: {tail: [0, 0, 0.25]}}, (p) => {
+  add('tailMast', {ex: [1.1, 0.2, 1.0], open: {tail: [0, 0, 0.25]}}, (p) => {
     p.lathe('head', [[-0.06, 0.12], [0.0, 0.13], [0.05, 0.13], [0.07, 0.09], [0.34, 0.075]], V(TAIL.x, TAIL.y, 0.3), Z, 28);
     p.bolts('steel', V(TAIL.x, TAIL.y, 0.35), Z, 0.11, 10, 0.009, 0.012);
     // servo and bellcrank beside the mast
     p.cyl('gearbox', V(TAIL.x - 0.16, 3.12, 0.3), V(TAIL.x - 0.16, 3.12, 0.52), 0.04, 0.04, 12); p.cyl('steel', V(TAIL.x - 0.16, 3.12, 0.52), V(TAIL.x - 0.16, 3.12, 0.6), 0.016, 0.016, 8);
     p.n('tail servo');
   });
-  node('tailSwash', {ex: [1.1, 0.2, 1.25], spins: tSpin, open: {tail: [0, 0, 0.42]}}, (p) => {
+  add('tailSwash', {ex: [1.1, 0.2, 1.25], spins: tSpin, open: {tail: [0, 0, 0.42]}}, (p) => {
     p.lathe('head', [[0, 0.07], [0, 0.15], [0.03, 0.16], [0.05, 0.15], [0.05, 0.07]], V(TAIL.x, TAIL.y, 0.585), Z, 24);
     for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.5; p.cyl('steel', V(TAIL.x + Math.cos(a) * 0.15, TAIL.y + Math.sin(a) * 0.15, 0.61), V(TAIL.x + Math.cos(a) * 0.17, TAIL.y + Math.sin(a) * 0.17, k % 2 ? 0.8 : 0.69), 0.01, 0.01, 8); }
     p.n('tail pitch links', 4); p.n('tail swashplate'); p.n('spider');
   });
   [[0, 0.7, 0.62], [55, 0.82, 1.0]].forEach(([deg, z, o], i) => {
     for (const s of [0, 180]) {
-      node(`tailBlade${i}${s ? 'b' : 'a'}`, {ex: [1.1, 0.2, 1.45 + i * 0.35], spins: tSpin, open: {tail: [0, 0, o]}, blade: true}, (p) => {
+      add(`tailBlade${i}${s ? 'b' : 'a'}`, {ex: [1.1, 0.2, 1.45 + i * 0.35], spins: tSpin, open: {tail: [0, 0, o]}, blade: true}, (p) => {
         const a = ((deg + s) * Math.PI) / 180;
         // +z of the blade frame goes to the rotor's radial direction, +y of it to the rotor axis
         const m = new THREE.Matrix4().makeTranslation(TAIL.x, TAIL.y, z).multiply(new THREE.Matrix4().makeRotationZ(-a)).multiply(new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, -1), V(0, 1, 0)));

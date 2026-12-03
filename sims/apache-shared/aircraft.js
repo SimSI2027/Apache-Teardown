@@ -97,7 +97,7 @@ export function buildAircraft(opts = {}) {
       const e = ss(n.rnd * 0.18, 0.82 + n.rnd * 0.18, ex);
       t.copy(n.exv).multiplyScalar(e);
       if (n.open) for (const k in n.open) { const o = v.open[k] || 0; if (o > 0) { const q = n.open[k]; const kk = o * (1 - e); t.x += q[0] * kk; t.y += q[1] * kk; t.z += q[2] * kk; } }
-      M.makeTranslation(t.x, t.y, t.z);
+      M.makeTranslation(t.x, t.y + (n.dy || 0), t.z);
       if (n.spins) for (const s of n.spins) {
         const a = (v.ph[s.k] || 0) * (s.s ?? 1) * (s.mirror ?? 1);
         const c = s.mirror === -1 ? V(s.at.x, s.at.y, -s.at.z) : s.at;

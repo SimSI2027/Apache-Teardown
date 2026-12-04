@@ -84,6 +84,7 @@ body.fly .parts,body.fly .ctl,body.fly .data{display:none}body.fly .views{top:28
 .fdata{left:var(--gap);top:188px;width:270px}.fdata dl{margin:0;font-size:13px}.fdata dl>div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);position:relative}
 .fdata dt{color:var(--soft)}.fdata dd{margin:0;font-weight:550;white-space:nowrap}.fdata dd.over{color:var(--hot)}.fdata .meter{position:absolute;left:0;right:0;bottom:-1px;margin:0}
 .fdata .drift{padding-bottom:108px}.drift svg{position:absolute;right:0;top:34px;width:100px;height:100px;fill:none;stroke:var(--soft);stroke-width:.9}.drift path{opacity:.5}.drift .nose{fill:var(--soft);stroke:none}.drift line{stroke:var(--hot);stroke-width:3}#f-dp{fill:var(--hot);stroke:none}
+.fdata .wow{position:absolute;left:0;bottom:0;width:156px;height:96px;box-sizing:border-box;border:0;padding:4px 0}.wow svg{position:absolute;left:0;bottom:0;width:150px;fill:none;stroke:var(--soft);stroke-width:1.2}.wow .in{fill:var(--ink);stroke:none}.wow .over{fill:var(--hot)}.wow text{font-size:13px;fill:var(--soft);stroke:none;text-anchor:middle}
 .fctl{right:var(--gap);bottom:54px;padding-bottom:12px;gap:20px;align-items:flex-end;user-select:none;-webkit-user-select:none}
 .fbtn{display:flex;flex-direction:column;gap:6px;width:132px;padding-bottom:18px}.fbtn button{height:30px}.fbtn #f-power{height:34px}
 #f-power[aria-pressed=false]{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}#f-power[aria-pressed=true]{background:none;color:var(--ink);border-color:var(--ink)}
@@ -209,6 +210,9 @@ body[data-lay=tall].fly .frun{left:12px;right:12px;width:auto;top:140px;grid-tem
 @media (prefers-reduced-motion:reduce){#ui,#veil,#load,#load .bar i{transition:none}}
 /* from the seat the cockpit shows these itself: the panels make room for it */
 body[data-lay=wide].eye :is(.draw,.fdata .ihud){display:none}
+/* the wheels' readout takes the pad's place near the ground where there is no room for both */
+body:is([data-lay=side],[data-lay=tall]) .fdata .wow{position:relative;width:auto;height:auto;display:none}body:is([data-lay=side],[data-lay=tall]) .fdata.down .wow{display:block}body:is([data-lay=side],[data-lay=tall]) .fdata.down .way,body:is([data-lay=side],[data-lay=tall]) .wow svg{display:none}
+@media (max-height:640px){body[data-lay=wide] .fdata .wow{height:78px}body[data-lay=wide] .wow svg{width:126px}}
 
 </style>
 </head>
@@ -216,6 +220,6 @@ body[data-lay=wide].eye :is(.draw,.fdata .ihud){display:none}
 <div id="app"></div>
 <noscript><p style="position:fixed;inset:0;z-index:30;display:grid;place-content:center;margin:0;padding:24px;background:#f1f2f0;font-family:system-ui,sans-serif">This page needs JavaScript to draw the aircraft.</p></noscript>
 <div id="load" role="status"><b>AH-64D Apache Longbow</b><div class="bar"><i></i></div><span>Loading</span></div>
-<script type="module" src="app/main-N345OXVN.js" onerror="document.querySelector('#load span').textContent='The page could not load. Check the connection and reload.'"></script>
+<script type="module" src="app/main-GBSUHA7T.js" onerror="document.querySelector('#load span').textContent='The page could not load. Check the connection and reload.'"></script>
 </body>
 </html>

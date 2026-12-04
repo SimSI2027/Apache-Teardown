@@ -1,1 +1,1 @@
-{"duration": 10.0, "script": [{"t": 0.35, "act": "start"}, {"t": 1.15, "act": "lift"}, {"t": 4.3, "act": "hover"}, {"t": 6.0, "act": "turn"}]}
+{"duration": 10.0, "script": [{"t": 0.0, "act": "start"}, {"t": 0.8, "act": "lift"}, {"t": 4.0, "act": "hover"}, {"t": 5.8, "act": "land"}]}

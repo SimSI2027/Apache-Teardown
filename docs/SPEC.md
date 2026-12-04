@@ -150,7 +150,7 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Blade pitch in degrees, power curve | Calculated, fitted to NASA flight data |
 | Start-up timing | Invented; labelled "simulation pacing" on the page |
 | Engine core speed, 44,700 rpm | T700-700 design value, assumed the same for the 701C |
-| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; legs extend 13 cm in flight; tailplane 26° in the hover | Measured off one calibrated AH-64D front photo (500 mm lens) |
+| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; legs extend 13 cm in flight; tailplane 26° in the hover, and about 3° trailing edge down at rest (approx., read off the side drawing) | Measured off one calibrated AH-64D front photo (500 mm lens) |
 | Rotor plane, 3.73 m | Between the AH-64A drawing (3.60) and the AH-64D photo (3.80), inside the 3% rule |
 
 ## 8. The flight model

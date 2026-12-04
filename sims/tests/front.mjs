@@ -12,7 +12,7 @@ p.on('pageerror', (e) => console.error(e.message));
 await p.goto(pathToFileURL(path.join(DIST, 'apache-lab.html')).href);
 await p.waitForFunction(() => window.LAB?.ready, null, {timeout: 90000});
 const photo = JSON.parse(fs.readFileSync('ref/frontcam.json', 'utf8'));
-await p.evaluate((q) => LAB.flat({s: 1, ph: {rotor: 0.12, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0}}, {photo: q}, {skip: ['blade', 'store'], hide: ['store', 'tailBlade', 'tailMast', 'tailSwash']}), photo);
+await p.evaluate((q) => LAB.flat({s: 1, ph: {rotor: 0.12, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0}}, {photo: q}, {skip: ['blade', 'store'], hide: ['store', 'tailBlade', 'tailMast', 'tailSwash', 'tailRing', 'tailLink', 'tailCrank', 'tailRod', 'tailFork']}), photo);
 await p.screenshot({path: `${dir}/front_photo.png`});
 await b.close();
 console.log(execFileSync(PYTHON, ['sims/tests/front.py', dir], {encoding: 'utf8'}).trim());

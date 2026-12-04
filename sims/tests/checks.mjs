@@ -13,7 +13,7 @@ await p.waitForFunction(() => window.LAB?.ready, null, {timeout: 90000});
 const PH = {rotor: Math.PI / 4, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0};
 const flat = async (name, v, cam, o) => { await p.evaluate(([a, c, q]) => LAB.flat(a, c, q), [v, cam, o]); await p.screenshot({path: `${dir}/${name}.png`}); };
 const skip = ['blade', 'store'];
-const hide = ['store', 'tailBlade', 'radome', 'radar', 'tailMast', 'tailSwash'];
+const hide = ['store', 'tailBlade', 'radome', 'radar', 'tailMast', 'tailSwash', 'tailRing', 'tailLink', 'tailCrank', 'tailRod', 'tailFork'];
 await flat('side', {s: 0, ph: PH}, {ortho: 'side', c: [7.5, 2.2]}, {px: 100, hide, skip});
 await p.setViewportSize({width: 1600, height: 900});
 await p.evaluate(() => dispatchEvent(new Event('resize')));

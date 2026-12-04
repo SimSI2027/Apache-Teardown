@@ -1,6 +1,7 @@
 // What the page knows about each subsystem: its camera, its callouts, the line under its name. Cameras: target in aircraft
-// metres, az 0 looks at the nose and 90 at the port side. push: how much closer the camera gets while the part hangs open.
+// metres, az 0 looks at the nose and 90 at the port side. push: how much closer the camera gets while the part hangs open. sink: degrees it comes down once the controls start to move, below the blades.
 import {K} from '../apache-shared/model.js';
+import {pedals, tailPitch} from '../apache-shared/linkage.js';
 const n0 = (x) => Math.round(x).toLocaleString('en-US');
 export const VIEWS = {
   hero: {t: [5.1, 2.35, 0], az: 37, el: 3, d: 15.5, fov: 34, label: 'Front 3/4'},
@@ -13,8 +14,8 @@ export const VIEWS = {
 export const TALL = {...VIEWS.hero, az: 22};
 export const SYS = {
   head: {
-    name: 'Rotor head and radar', scale: 20, work: ['mast'], cam: {t: [4.96, 4.22, 0], az: 52, el: 22, d: 8.1, fov: 34, push: 0.1},
-    notes: [['radar', [4.84, 4.65, 0.35], 'Longbow radar', () => 'fixed mast, 0 rpm'], ['hubTop', [4.96, 3.7, 0.1], 'Rotor hub', (m) => `${n0(m.rotor)} rpm`], ['swashFixed', [5.1, 3.16, 0.36], 'Swashplate', (m) => `collective ${n0(m.coll)}%`]],
+    name: 'Rotor head and radar', scale: 20, work: ['mast'], cam: {t: [4.96, 4.2, 0], az: 58, el: 22, d: 7.4, fov: 34, push: 0.06, sink: 30},
+    notes: [['radar', [4.84, 4.65, 0.35], 'Longbow radar', () => 'fixed mast, 0 rpm'], ['hubTop', [4.96, 3.7, 0.1], 'Rotor hub', (m) => `${n0(m.rotor)} rpm`], ['swashFixed', [5.1, 3.16, 0.36], 'Swashplate', (m) => `collective ${n0(m.coll)}%${m.stick || ''}`]],
   },
   engines: {
     name: 'Engines', row: 150, scale: 1000, work: ['engine2', 'input'], cam: {t: [6.1, 2.25, 1.0], az: 80, el: 13, d: 7.4, fov: 34, push: 0.1},
@@ -33,8 +34,8 @@ export const SYS = {
     notes: [['turret', [0.1, 1.65, 0.22], 'Day and night sights', () => 'turn together'], ['pnvs', [0.3, 2.1, 0], "Pilot's night sensor", () => 'follows the helmet'], ['gun', [1.5, 0.74, 0], 'Gun, outside shape only', () => 'follows the sights']],
   },
   tail: {
-    name: 'Tail rotor', scale: 20, work: ['finshaft', 'tailshaft'], cam: {t: [13.9, 2.5, 0.35], az: 128, el: 4, d: 7.4, fov: 34, push: 0.14},
-    notes: [['tailMast', [14.03, 3.0, 0.5], 'Tail rotor', (m) => `${n0(m.tail)} rpm`], ['tgb', [13.95, 2.9, 0.05], 'Tail gearbox', () => 'angled drive'], ['finShaft', [13.45, 2.0, 0], 'Fin shaft', () => 'from the gearbox below']],
+    name: 'Tail rotor', scale: 20, work: ['finshaft', 'tailshaft'], cam: {t: [13.95, 2.6, 0.45], az: 122, el: 5, d: 6.4, fov: 34, push: 0.14},
+    notes: [['tailMast', [14.03, 3.0, 0.5], 'Tail rotor', (m) => `${n0(m.tail)} rpm`], ['tailRing', [14.03, 3.11, 0.44], 'Pitch change', (m) => `pedals: blades at ${n0((tailPitch(pedals(m)) * 180) / Math.PI)}°`], ['tgb', [13.95, 2.9, 0.05], 'Tail gearbox', () => 'angled drive'], ['finShaft', [13.45, 2.0, 0], 'Fin shaft', () => 'from the gearbox below']],
   },
   airframe: {
     name: 'Airframe', row: 210, scale: 20, work: [], cam: {t: [6.8, 1.9, 0], az: 66, el: 20, d: 17.5, fov: 34, push: 0.03, fit: true},

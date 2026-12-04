@@ -25,7 +25,7 @@ L = overall length, rotors turning = 17.73 m [MINDEF].
 | Main wheel track | 2.03 m | 0.115 | [VP-A] |
 | Body depth at the mast, spine to belly | 2.3 m | 0.128 | approx. |
 | Nose to rotor axis | 4.9 m | 0.276 | approx. |
-| Stabilator span | 3.4 m | 0.192 | approx. |
+| Stabilator span | 3.4 m (11.17 ft) | 0.192 | [AEFA84] |
 | Width over both nacelles | 2.8 m | 0.156 | approx. |
 | Radome | 1.31 x 0.46 m | 0.074 | approx., off a photo |
 | Top of tail rotor disc above ground | 4.3 m | 0.242 | approx. |
@@ -150,7 +150,7 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Blade pitch in degrees, power curve | Calculated, fitted to NASA flight data |
 | Start-up timing | Invented; labelled "simulation pacing" on the page |
 | Engine core speed, 44,700 rpm | T700-700 design value, assumed the same for the 701C |
-| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; wheels hang 13 cm lower in flight; tailplane 26° in the hover, and about 3° trailing edge down at rest (approx., read off the side drawing) | Measured off one calibrated AH-64D front photo (500 mm lens) |
+| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; wheels hang 13 cm lower in flight; tailplane about 3° trailing edge down at rest (approx., read off the side drawing; its angle in flight is published, section 10) | Measured off one calibrated AH-64D front photo (500 mm lens) |
 | Rotor plane, 3.73 m | Between the AH-64A drawing (3.60) and the AH-64D photo (3.80), inside the 3% rule |
 
 ## 8. The flight model
@@ -236,6 +236,28 @@ Assist is our own simple stability system, not the aircraft's. Damped gives dire
 | Landing at 0.6 m/s | 1.17 x weight | |
 | Landing at 10 ft/s | 3.3 x weight, full stroke | about 3 g, full stroke |
 
+## 10. Rotor and control linkages
+
+`apache-shared/linkage.js`: pure functions, no three.js. Tests: `node sims/tests/linkage.test.mjs` (the numbers) and `node sims/tests/clear.mjs` (nothing that moves cuts through anything else, over its whole travel).
+
+How it works: the stick and the lever place the swashplate. Each pitch link keeps its length, and the blade's pitch is solved from that, all the way round the turn. The disc leans as the flight model says and cones with what it lifts. The flight model reads none of this back, so nothing here can change how it flies.
+
+| What | Value | Basis |
+|---|---|---|
+| Control path | push-pull tubes and bellcranks to the servos, which place the lower swashplate; links turn the blades | [AEFA84] |
+| Cyclic blade angle, full stick | 20.2° forward, 10.8° aft, 11.1° left, 7.7° right | [AEFA84], for the record: the page shows what the flight model's stick asks for |
+| Tail rotor blade angle | 27.9° at full left pedal, -14.5° at full right | [AEFA84] |
+| Tail rotor layout | two teetering pairs, pitch changed by a sliding ring and four links | [AEFA84], photos |
+| Stabilator | span 11.17 ft, root chord 3.67 ft, tip chord 2.65 ft, travel 35° down to 10° up, automatic 25° down to 5° up (trailing edge) | [AEFA84] |
+| Stabilator schedule | by airspeed, at 0, 50 and 100% collective | read off [AEFA84] fig 10, within about 1° |
+| Coning in the hover | 3.6° up | CALC from the blade's inertia [TM4201], lift at 0.7 R |
+| Droop at rest | blades 1.8° down on their stops, tips 48 cm lower by bending, 0.7 m in all | **approx.**, measured off two side photos (0.98 and 0.46 m on the two sides) |
+| Swashplate, horn and link sizes, scissors, hinge of the stabilator, its speed of 8°/s | | **approx.**, off the photos |
+| No rudder | the fin has no moving surface | photos |
+| Stabilator thickness and tip height | 18 cm thick at the root, 12 cm at the tip; the lower skin stops 4 mm above the drawing's line so it clears the boom at 10° up | **approx.**, photos and the side drawing (the drawing's two halves differ by about 0.1 m) |
+| End of the boom, tail wheel lock, wicks and aerials | rounded end cap with a real wall; aerials on the port skin leave with it | **approx.**, photos rear34_tail and side_stbd_boom |
+| Pilot's panel | keypad, switch rows, gauge scales and fasteners | **approx.**, after the photo of the front cockpit |
+
 ## Sources
 
 | Tag | URL |
@@ -254,3 +276,4 @@ Assist is our own simple stability system, not the aircraft's. Damped gives dire
 | JOHNSON-VRS | https://rotorcraft.arc.nasa.gov/Publications/files/Johnson%20TP-2005-213477.pdf (NASA/TP-2005-213477) |
 | FAA-HFH | https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch11.pdf (Helicopter Flying Handbook, chapter 11) |
 | USARTL | https://archive.org/details/DTIC_ADA048891 (USAAMRDL-TR-77-27, Advanced Technology Helicopter Landing Gear; approved for public release) |
+| AEFA84 | https://archive.org/details/DTIC_ADA170594 (USAAEFA 84-10, First Article Preproduction Tests of the AH-64A, 1984; approved for public release) |

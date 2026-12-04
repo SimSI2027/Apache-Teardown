@@ -7,11 +7,12 @@ import {Part, REACH, V, bake, clamp, smallCount, ss} from './geo.js';
 import {LIFT as RISE, along, makeLeaders, pathOf, spread} from './explode.js';
 import {UNI, depthMaterial, ghostMaterial, makeMaterials, matClass} from './materials.js';
 import {buildAirframe} from './airframe.js';
-import {HUB, LIFT, TAIL, buildRotor} from './rotor.js';
+import {HUB, LIFT, TAIL, bendBlades, buildRotor} from './rotor.js';
 import {buildPower} from './power.js';
 import {buildInterior} from './interior.js';
 import {buildStruts, makeTyres} from './legs.js';
 import {HANG, rest} from './gear.js';
+import {head, pedals, slide, stabOf, tailPitch} from './linkage.js';
 
 // which subsystems open which cut group
 const CUTS = {
@@ -33,8 +34,11 @@ const NOT = {drive: ['gear', 'gun'], tail: ['tailGear']};
 const inSys = (k, name) => !!name && PARTS[k].some((p) => name.startsWith(p)) && !(NOT[k] || []).some((p) => name.startsWith(p));
 export const PIVOT = V(4.96, 1.9, 0);
 /** The legs of a model state: the flight model's own, or standing with what the rotor does not carry. */
-export const gearOf = (m) => m.gear || rest(clamp(1 - m.lift / 0.93));
+export const gearOf = (m) => m.gear || rest(clamp(1 - (m.held ?? m.lift) / 0.93));
 /** How high the body stands in the study views: up on its struts first, then off the ground. The hover is 1.5 m up. */
+// internals that 1,900 views of the closed aircraft never showed a pixel of: not drawn until something opens
+const BURIED = {fin: ['steel', 'rib', 'wire', 'hose', 'brass'], noseBay: ['steel', 'box', 'wire', 'brass', 'dark', 'hose', 'line'], noseBelly: ['rib'], cheekS: ['bay'], nacS: ['hose', 'wire']};
+const buried = (m) => m.userData.cls === 'in' && !!BURIED[m.parent.name]?.includes(m.userData.key.split('|')[0]);
 export const bodyUp = (m) => m.height * (1 - HANG / 1.5) + gearOf(m).rise;
 
 export function buildAircraft(opts = {}) {
@@ -68,7 +72,7 @@ export function buildAircraft(opts = {}) {
   buildPower(node);
   buildInterior(node);
   buildStruts(node);
-  const tyres = makeTyres(byName);
+  const tyres = makeTyres(byName); const bend = bendBlades(byName);
 
   // Fly mode: each blade drags a fan of blur behind it, as strong as the rotor is fast
   const blur = new THREE.Mesh(new THREE.RingGeometry(1.2, 7.3, 96, 1), new THREE.ShaderMaterial({
@@ -102,7 +106,7 @@ export function buildAircraft(opts = {}) {
 
   const pose = (v) => {
     if (v.seat || v.open.cockpit > 0.02 || !drawn) { mats.screens.draw(v.m, v.flight, true); drawn = true; }
-    const S = {...v.m, slew: v.slew || {az: 0, el: 0}, gear: gearOf(v.m)};
+    const tp = tailPitch(pedals(v.m)); const S = {...v.m, slew: v.slew || {az: 0, el: 0}, gear: gearOf(v.m), head: head(v.m, v.ph.rotor || 0), tailPitch: tp, tailSlide: slide(tp), stab: v.m.stab ?? stabOf(0, v.m.coll, v.m.nr / 100)}; bend(S.head.bend);
     const ex = v.explode || 0; tyres(S.gear, ((v.flight?.pitch || 0) * Math.PI) / 180, (-(v.flight?.roll || 0) * Math.PI) / 180, ex > 0 || v.solo ? 0 : 1);
     // skins dissolve when their bay opens, and come back as solid plates when everything flies apart
     for (const tag of Object.keys(CUTS)) {
@@ -148,11 +152,12 @@ export function buildAircraft(opts = {}) {
     // x-ray: everything but the drivetrain turns to a thin ghost
     const sk = solo && !solo.hide ? solo.sys : '';
     const xr = (v.xray || 0) > 0.02 || !!sk;
-    if (xr + sk !== last.key) {
-      last.key = xr + sk;
+    const key = `${xr}${sk}${closed}`;
+    if (key !== last.key) {
+      last.key = key;
       for (const m of meshes) {
         // only the outside turns to a ghost: stacked frames and boxes would darken it
-        m.visible = !xr || (sk ? inSys(sk, m.parent.name) : m.userData.drive) || m.userData.cls !== 'in' || inSys('head', m.parent.name);
+        m.visible = !xr || (sk ? inSys(sk, m.parent.name) : m.userData.drive) || m.userData.cls !== 'in' || inSys('head', m.parent.name); if (closed && buried(m)) m.visible = false;
         const keep = sk ? inSys(sk, m.parent.name) : m.userData.drive;
         m.material = xr && !keep ? ghost : m.userData.solid;
         m.renderOrder = xr && !keep ? 8 : m.userData.cls === 'glass' ? 5 : 0;
@@ -163,7 +168,7 @@ export function buildAircraft(opts = {}) {
     // the skin thins out into the ghost instead of blinking away
     ghost.uniforms.uF.value = sk ? 0 : clamp(1 - (v.xray || 0) * 1.15) ** 1.5;
     const disc = v.m.disc; blur.visible = !!disc && ex < 0.001 && v.m.nr > 3;
-    if (disc) { blur.material.uniforms.uA.value = clamp(v.m.nr / 100) ** 1.4; blur.material.uniforms.uPh.value = disc.a % (Math.PI * 2); blur.material.uniforms.uCone.value = Math.tan((3.4 * clamp(v.m.lift) - 1.2 * (1 - clamp(v.m.lift))) * Math.PI / 180); blur.matrix.makeTranslation(HUB.x, HUB.y + LIFT + 0.03, HUB.z).multiply(A.makeRotationFromEuler(new THREE.Euler(-disc.r, 0, disc.f))).multiply(A.makeRotationX(-Math.PI / 2)); blur.matrixWorldNeedsUpdate = true; }
+    if (disc) { blur.material.uniforms.uA.value = clamp(v.m.nr / 100) ** 1.4; blur.material.uniforms.uPh.value = disc.a % (Math.PI * 2); blur.material.uniforms.uCone.value = Math.tan(S.head.cone); blur.matrix.makeTranslation(HUB.x, HUB.y + LIFT + 0.03, HUB.z).multiply(A.makeRotationFromEuler(new THREE.Euler(-S.head.r, 0, S.head.f))).multiply(A.makeRotationX(-Math.PI / 2)); blur.matrixWorldNeedsUpdate = true; }
     leaders.update(ex); leaders.o.position.y = rise;
     const f = v.flight || {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0};
     const D = Math.PI / 180;

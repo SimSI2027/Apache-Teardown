@@ -3,6 +3,7 @@
 import {warmComposer} from '../kit/warm.js';
 import {K, TIME_SCALE, state} from '../apache-shared/model.js';
 import {WORK, bodyUp, gearOf} from '../apache-shared/aircraft.js';
+import {demo} from '../apache-shared/linkage.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TALL, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHAL, CHASE, CTL, FLY_SCALE, HUD, KEYS, PILOT, makeFly} from './fly.js';
@@ -138,7 +139,7 @@ addEventListener('resize', fit);
 let T = 0;
 let s = 1;
 let sAnim = null; // {from, to, t0, dur, then}
-let sys = null; let sysAt = -9; let mode = 'open'; let view = 'hero'; let viewAt = -9;
+let sys = null; let sysAt = -9; let handsT = 0; let mode = 'open'; let view = 'hero'; let viewAt = -9;
 const tog = {xray: 0, thermal: 0};
 let explode = 0; let explodeTo = 0;
 const val = {xray: 0, thermal: 0, explode: 0, fly: 0, open: Object.fromEntries(Object.keys(SYS).map((k) => [k, 0]))};
@@ -174,7 +175,7 @@ const sound = async () => {
 addEventListener('visibilitychange', () => { if (snd) { if (document.hidden) snd.ctx.suspend(); else if (sndOn) snd.ctx.resume(); } });
 const center = () => Object.assign(off, {az: 0, el: 0, k: 1});
 const act = {
-  sys(k) { if (sys === k) { sys = null; view = 'hero'; viewAt = T; } else { sys = k; sysAt = T; explodeTo = 0; } mode = 'open'; center(); sync(); },
+  sys(k) { if (sys === k) { sys = null; view = 'hero'; viewAt = T; } else { sys = k; sysAt = T; handsT = 0; explodeTo = 0; } mode = 'open'; center(); sync(); },
   mode(k) { mode = k; sync(); },
   view(k) { sys = null; view = k; viewAt = T; center(); sync(); },
   xray() { tog.xray ^= 1; if (tog.xray) { tog.thermal = 0; sys = null; } sync(); },
@@ -430,7 +431,7 @@ const frame = (now) => {
 
   const hand = pilot.io.poll(dt); if (setup.open) { setup.draw(); if (hand.moved) lastInput = T; }
   if (flying === 2) pilot.step(dt);
-  const m = flying === 2 ? pilot.read() : state(s);
+  if (!LIVE.still) handsT += dt; const m = flying === 2 ? pilot.read() : flying ? state(s) : demo(s, handsT, val.open);
   if (snd && T - sndAt > 0.03) { sndAt = T; const on = sndOn && flying === 2 && !m.stop; if (on) snd.level = snd.set(m); else snd.fade(0); if (!on && snd.live) { snd.live = false; setTimeout(() => { if (snd.live === false && !sndOn) snd.ctx.suspend(); }, 900); } else snd.live = on; }
   const near = (o, k, to, time) => { o[k] += (to - o[k]) * (1 - Math.exp(-dt / time)); if (Math.abs(o[k] - to) < 0.0015) o[k] = to; };
   near(val, 'xray', tog.xray, 0.2); near(val, 'thermal', tog.thermal, 0.25); glide(val, 'explode', explodeTo, dt, 0.55);
@@ -438,7 +439,7 @@ const frame = (now) => {
   explode = val.explode;
   const want = flying ? FLY_SCALE : sys ? SYS[sys].scale : TIME_SCALE.default; tscale = Math.abs(Math.log(tscale / want)) < 0.004 ? want : tscale * (want / tscale) ** (1 - Math.exp(-dt / 0.35));
   if (!LIVE.still) for (const k in ph) ph[k] = (ph[k] + ((m[k] / 60) * TAU * dt) / tscale) % (TAU * 1000);
-  if (flying) m.disc = {a: ph.rotor, f: flying === 2 ? pilot.s.tf : 0, r: flying === 2 ? pilot.s.tr : 0};
+  if (flying) m.disc = {a: ph.rotor};
   near(val, 'fly', flying ? 1 : 0, 0.35);
   const look = sys === 'nose' ? 1 : 0.25; near(slew, 'az', look * 26 * Math.sin(T * 0.8), 0.4); near(slew, 'el', look * 9 * Math.sin(T * 0.55 + 1), 0.4);
 
@@ -458,7 +459,7 @@ const frame = (now) => {
   else if (sys) shape = {d: (V.d * (size.h / 900)) / Math.min(1.15, (F.r - F.l) / 1010, (F.b - F.t) / 620), sx: 0, sy: 0};
   else if (view === 'chase' || view === 'pilot') { const q = frameAll(V, F, 0, false); shape = {...q, d: Math.max(q.d * 1.16, (14.6 * fl) / (0.8 * (F.r - F.l)))}; }
   else { shape = frameAll(V, F, 0, false); if (explodeTo > 0.02) { const x = frameAll(V, F, 1, true); shape = {d: lerp(shape.d, x.d * 1.05, explodeTo), sx: lerp(shape.sx, x.sx, explodeTo), sy: lerp(shape.sy, x.sy, explodeTo)}; } if (flying) shape = {...shape, d: shape.d * 1.2}; }
-  const goal = {az: V.az + off.az + (air ? air.yaw : 0) + (sys ? 0 : explode * (CALM.matches ? 0 : 13) * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9, -12, 88), d: shape.d * off.k * (1 - (V.push || 0) * ease(since / 4)), fov: V.fov, sx: mid.sx + shape.sx, sy: mid.sy + shape.sy};
+  const goal = {az: V.az + off.az + (air ? air.yaw : 0) + (sys ? 0 : explode * (CALM.matches ? 0 : 13) * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9 - (V.sink || 0) * ease((handsT - 1.1) / 2.2), -12, 88), d: shape.d * off.k * (1 - (V.push || 0) * ease(since / 4)), fov: V.fov, sx: mid.sx + shape.sx, sy: mid.sy + shape.sy};
   if (explode > 0.02) frame.ex ??= T; else if (frame.ex) { frame.ex = null; cam.az = V.az + wrap(cam.az - V.az); }
   goal.az = cam.az + wrap(goal.az - cam.az);
   const tm = sys ? 0.75 : 0.9;

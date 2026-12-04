@@ -11,7 +11,7 @@ import {HUB, LIFT, TAIL, bendBlades, buildRotor} from './rotor.js';
 import {buildPower} from './power.js';
 import {buildInterior} from './interior.js';
 import {buildStruts, makeTyres} from './legs.js';
-import {HANG, rest} from './gear.js';
+import {bodyUp, gearOf} from './trip.js';
 import {head, pedals, slide, stabOf, tailPitch} from './linkage.js';
 
 // which subsystems open which cut group
@@ -33,13 +33,10 @@ export const PARTS = {
 const NOT = {drive: ['gear', 'gun'], tail: ['tailGear']};
 const inSys = (k, name) => !!name && PARTS[k].some((p) => name.startsWith(p)) && !(NOT[k] || []).some((p) => name.startsWith(p));
 export const PIVOT = V(4.96, 1.9, 0);
-/** The legs of a model state: the flight model's own, or standing with what the rotor does not carry. */
-export const gearOf = (m) => m.gear || rest(clamp(1 - (m.held ?? m.lift) / 0.93));
-/** How high the body stands in the study views: up on its struts first, then off the ground. The hover is 1.5 m up. */
 // internals that 1,900 views of the closed aircraft never showed a pixel of: not drawn until something opens
 const BURIED = {fin: ['steel', 'rib', 'wire', 'hose', 'brass'], noseBay: ['steel', 'box', 'wire', 'brass', 'dark', 'hose', 'line'], noseBelly: ['rib'], cheekS: ['bay'], nacS: ['hose', 'wire']};
 const buried = (m) => m.userData.cls === 'in' && !!BURIED[m.parent.name]?.includes(m.userData.key.split('|')[0]);
-export const bodyUp = (m) => m.height * (1 - HANG / 1.5) + gearOf(m).rise;
+export {bodyUp, gearOf};
 
 export function buildAircraft(opts = {}) {
   const mats = makeMaterials(opts);

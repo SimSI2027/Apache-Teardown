@@ -4,10 +4,12 @@ import {warmComposer} from '../kit/warm.js';
 import {K, TIME_SCALE, state} from '../apache-shared/model.js';
 import {WORK, bodyUp, gearOf} from '../apache-shared/aircraft.js';
 import {demo} from '../apache-shared/linkage.js';
+import {trip} from '../apache-shared/trip.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TALL, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHAL, CHASE, CTL, FLY_SCALE, HUD, KEYS, PILOT, makeFly} from './fly.js';
 import {PANEL, makeSetup} from './setup.js';
+import {INTRO, arrival, calm, swayIn} from './arrival.js';
 
 const Q = new URLSearchParams(location.search);
 const IDLE = Number(Q.get('idle') || 25);
@@ -138,7 +140,8 @@ addEventListener('resize', fit);
 // ------------------------------------------------------------ state
 let T = 0;
 let s = 1;
-let sAnim = null; // {from, to, t0, dur, then}
+let sAnim = null; // {at, t0, dur, then}: s after so many seconds. at comes from trip(), so the body never jumps
+const sTo = (from, to, then, t0 = T) => { const q = trip(from, to); return {...q, t0, then}; };
 let sys = null; let sysAt = -9; let handsT = 0; let mode = 'open'; let view = 'hero'; let viewAt = -9;
 const tog = {xray: 0, thermal: 0};
 let explode = 0; let explodeTo = 0;
@@ -186,15 +189,15 @@ const act = {
   fly() {
     if (flying) { land(); return; }
     document.activeElement?.blur(); flying = 1; studyTier = tier; sys = null; explodeTo = 0; tog.xray = 0; running = false; view = 'chase'; viewAt = T; center(); document.body.dataset.tab = 'stick'; keys(false);
-    sAnim = {from: s, to: 0, t0: T, dur: s > 0.02 ? 2.2 : 0.05, then: () => { pilot.enter(); flying = 2; }};
+    sAnim = sTo(s, 0, () => { pilot.enter(); flying = 2; }, CALM.matches ? T : Math.max(T, INTRO - 0.6)); // pressed during the fly-in: it arrives first, and then settles
     sync();
   },
   power() { if (flying === 2 && !pilot.c.power) pilot.power(); },
   climb(v) { pilot.tour.climb = v; },
   start() {
     running = true; explodeTo = 0;
-    const up = () => (sAnim = {from: 0, to: 0.55, t0: T, dur: 9, then: () => { running = false; }});
-    if (s > 0.02) sAnim = {from: s, to: 0, t0: T, dur: 2.4, then: up}; else up();
+    const up = () => (sAnim = {at: (t) => (0.55 * t) / 9, t0: T, dur: 9, then: () => { running = false; }});
+    if (s > 0.02) sAnim = sTo(s, 0, up); else up();
   },
 };
 // back to the study: the aircraft may be a kilometre away, so a quick paper-coloured blink hides the jump
@@ -203,7 +206,7 @@ const land = (now = false) => {
     if (!lockTier && tier !== studyTier) { tier = studyTier; applyTier(); perf.age = perf.slow = 0; } // the study view gets its own quality back
     pilot.leave(); flying = 0; val.fly = 0; view = 'hero'; viewAt = T; center(); document.body.dataset.tab = 'parts'; const V = VIEWS.hero;
     Object.assign(cam, {az: V.az, el: V.el, ...frameAll(V, measure(), 0), fov: V.fov, vel: {}}); V.t.forEach((x, i) => { cam.t[i] = x; });
-    s = 0; sAnim = {from: 0, to: 1, t0: T, dur: 2.5}; sync();
+    s = 0; sAnim = sTo(0, 1); sync();
   };
   if (now) { go(); return; }
   veil.classList.add('on'); setTimeout(() => { if (flying) go(); veil.classList.remove('on'); }, 260);
@@ -309,7 +312,7 @@ const spot = (e) => {
   return [r.left + Math.min(r.width * 0.6, 120), r.top + r.height * 0.6];
 };
 const tourLabel = () => { $('#tour').textContent = AP.on ? (size.lay !== 'wide' ? 'Take over' : 'Auto tour: click anywhere to take over') : tourDue && !touched ? 'Start tour' : 'Resume tour'; };
-const reset = () => { if (flying) land(true); sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = {from: s, to: 1, t0: T, dur: 2.5}; sync(); };
+const reset = () => { if (flying) land(true); sys = null; mode = 'open'; tog.xray = tog.thermal = 0; explodeTo = 0; view = 'hero'; viewAt = T; running = false; center(); if (s < 0.999) sAnim = sTo(s, 1); sync(); };
 const startTour = () => { tourDue = 0; AP.on = true; AP.t0 = T; AP.i = 0; AP.drag = null; AP.from = [...AP.pos]; document.body.classList.remove('clean'); reset(); tourLabel(); };
 const takeOver = () => { lastInput = T; touched = true; if (!AP.on) return; AP.on = false; pilot.tour.climb = 0; AP.drag = null; tourLabel(); };
 // somebody is reading, typing or flying: the tour waits
@@ -323,12 +326,12 @@ function tour() {
     if (c > e[0] - 0.85) { const q = spot(e); const k = ease((c - e[0] + 0.85) / 0.75); if (!AP.go) { AP.go = [...AP.pos]; } AP.pos = [lerp(AP.go[0], q[0], k), lerp(AP.go[1], q[1], k)]; }
     if (c >= e[0]) {
       const p = spot(e); AP.go = null; AP.ring = T; AP.rp = p; ring.style.translate = `${p[0]}px ${p[1]}px`;
-      if (e[1] === 'explode' || e[1] === 's') AP.drag = {k: e[1], from: e[1] === 's' ? s : explodeTo, to: e[2], t0: T, dur: 1.8}; else act[e[1]](e[2]);
+      if (e[1] === 'explode' || e[1] === 's') { const x = explodeTo; AP.drag = {k: e[1], t0: T, ...(e[1] === 's' ? trip(s, e[2]) : {dur: 1.8, at: (t) => lerp(x, e[2], ease(t / 1.8))})}; } else act[e[1]](e[2]);
       AP.i++;
     }
   }
   if (pilot.tour.climb && flying === 2 && !AP.go) AP.pos = spot([0, 'climb']);
-  if (AP.drag) { const d = AP.drag; const v = lerp(d.from, d.to, ease((T - d.t0) / d.dur)); act[d.k](v); AP.pos = spot([0, d.k]); if (T - d.t0 > d.dur) AP.drag = null; }
+  if (AP.drag) { const d = AP.drag; act[d.k](d.at(T - d.t0)); AP.pos = spot([0, d.k]); if (T - d.t0 > d.dur) AP.drag = null; }
 }
 
 // ------------------------------------------------------------ the visitor
@@ -368,8 +371,10 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); takeOver(); off.k 
 
 // ------------------------------------------------------------ the frame
 const CALM = matchMedia('(prefers-reduced-motion: reduce)'); // no fly-in, no tour by itself, no slow swaying
-const INTRO = 5.2;
-const cam = {t: [...VIEWS.hero.t], az: 37, el: 3, d: 15.5, fov: 34, sx: 0, sy: 0, vel: {}};
+const OPEN = () => ({t: [...VIEWS.hero.t], az: 37, el: 3, d: 15.5, fov: 34, sx: 0, sy: 0, vel: {}}); const cam = OPEN();
+// behind the loading screen the clock stands still, and real frames of the aircraft in its hover are drawn: the heaviest picture of the first seconds
+let hold = true; const gaps = []; const costs = []; let pace = 1 / 60; // s: time between frames, what one costs, and the usual time between two
+const px = new Uint8Array(4); const finish = () => { const g = st.renderer.getContext(); st.renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; // waits for the chip: without it the first frames only queue up, look cheap, and stall the fly-in
 const smooth = (o, k, to, dt, time) => { const w = 2 / time; const x = w * dt; const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x); const c = o[k] - to; const v = cam.vel; const id = k + (o === cam ? '' : 't'); const tmp = ((v[id] || 0) + w * c) * dt; v[id] = ((v[id] || 0) - w * tmp) * e; o[k] = to + (c + tmp) * e; };
 // opening and closing: from rest to rest, whatever the frame rate (a plain approach would start with a jump)
 const vels = new Map();
@@ -410,11 +415,12 @@ const panels = (m) => {
 };
 const frame = (now) => {
   // real time for the frame counter, capped time for the motion, so a stall never makes the picture jump
-  const raw = (now - last) / 1000; const dt = clamp(raw, 0, 0.1); last = now; T += dt; frames++;
-  if (document.hidden || raw > 3) { perf.sum = perf.n = perf.slow = 0; } else { perf.age += raw; perf.sum += raw; perf.n++; }
+  const raw = (now - last) / 1000; last = now; frames++; const intro = T < INTRO;
+  const dt = hold ? 0 : intro ? calm(raw, pace) : clamp(raw, 0, 0.1); T += dt; if (hold) gaps.push(raw); else if (intro) pace += (clamp(raw, 0, 0.1) - pace) * 0.15;
+  if (document.hidden || raw > 3 || hold) { perf.sum = perf.n = perf.slow = 0; } else { perf.age += raw; perf.sum += raw; perf.n++; }
   if (perf.sum >= 0.5) {
     perf.fps = perf.n / perf.sum;
-    if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1) {
+    if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1 && !intro) { // never during the fly-in: the step was picked before it
       perf.slow = perf.fps < (flying ? FLOOR_FLY : FLOOR)[tier] ? perf.slow + 1 : 0;
       // far below the mark: skip a step, or the lowest comes too late
       if (perf.slow >= (perf.fps < 15 ? 2 : 3)) { tier = Math.min(TIERS.length - 1, tier + (perf.fps < 18 ? 2 : 1)); applyTier(); perf.age = perf.slow = 0; }
@@ -427,7 +433,7 @@ const frame = (now) => {
   }
   if (tourDue && T > tourDue) { tourDue = 0; tourLabel(); if (!touched && !busy() && !CALM.matches) startTour(); else lastInput = T; }
   if (AP.on) tour(); else if (busy()) lastInput = T; else if (!tourDue && T - lastInput > IDLE && !CALM.matches) startTour();
-  if (sAnim) { const a = sAnim; const k = clamp((T - a.t0) / a.dur); s = lerp(a.from, a.to, a.dur > 5 ? k : ease(k)); if (k >= 1) { sAnim = null; a.then?.(); } }
+  if (sAnim) { const a = sAnim; s = a.at(Math.min(T - a.t0, a.dur)); if (T - a.t0 >= a.dur) { sAnim = null; a.then?.(); } }
 
   const hand = pilot.io.poll(dt); if (setup.open) { setup.draw(); if (hand.moved) lastInput = T; }
   if (flying === 2) pilot.step(dt);
@@ -443,10 +449,8 @@ const frame = (now) => {
   near(val, 'fly', flying ? 1 : 0, 0.35);
   const look = sys === 'nose' ? 1 : 0.25; near(slew, 'az', look * 26 * Math.sin(T * 0.8), 0.4); near(slew, 'el', look * 9 * Math.sin(T * 0.55 + 1), 0.4);
 
-  // the arrival: from behind and above, flaring into the hover
-  const a = CALM.matches ? 1 : T / INTRO; const e = 1 - ease(a) ; const far = a < 1 ? Math.pow(1 - a, 2.2) * 0.6 + e * 0.4 : 0;
-  const up = CALM.matches ? 0 : clamp(m.height / 1.5); const high = flying === 2 ? 0 : bodyUp(m);
-  const fly = {x: 20 * far, y: 5 * far + high + up * 0.05 * Math.sin(T * 1.1), z: -7 * far, yaw: -16 * far + up * 0.5 * Math.sin(T * 0.5), pitch: 9 * far - 11 * Math.sin(Math.PI * clamp(a)) ** 2 * (a > 0.45 ? 1 : 0.2) * (a < 1 ? 1 : 0), roll: up * 0.6 * Math.sin(T * 0.8) + 12 * Math.sin(Math.PI * clamp(a)) * (a < 1 ? 1 : 0)};
+  const A = arrival(CALM.matches || hold ? INTRO : T); const up = CALM.matches ? 0 : clamp(m.height / 1.5) * swayIn(T); const high = flying === 2 ? 0 : bodyUp(m);
+  const fly = {x: A.x, y: A.y + high + up * 0.05 * Math.sin(T * 1.1), z: A.z, yaw: A.yaw + up * 0.5 * Math.sin(T * 0.5), pitch: A.pitch, roll: A.roll + up * 0.6 * Math.sin(T * 0.8)};
 
   const air = flying === 2 ? pilot.place() : null;
   const V = sys ? SYS[sys].cam : view === 'hero' && size.lay === 'tall' ? TALL : viewOf(view);
@@ -462,7 +466,7 @@ const frame = (now) => {
   const goal = {az: V.az + off.az + (air ? air.yaw : 0) + (sys ? 0 : explode * (CALM.matches ? 0 : 13) * Math.max(0, T - (frame.ex || T))), el: clamp(V.el + off.el + explode * 9 - (V.sink || 0) * ease((handsT - 1.1) / 2.2), -12, 88), d: shape.d * off.k * (1 - (V.push || 0) * ease(since / 4)), fov: V.fov, sx: mid.sx + shape.sx, sy: mid.sy + shape.sy};
   if (explode > 0.02) frame.ex ??= T; else if (frame.ex) { frame.ex = null; cam.az = V.az + wrap(cam.az - V.az); }
   goal.az = cam.az + wrap(goal.az - cam.az);
-  const tm = sys ? 0.75 : 0.9;
+  const tm = sys ? 0.75 : 0.9; if (hold) { Object.assign(cam, goal, {vel: {}}); V.t.forEach((x, i) => { cam.t[i] = x; }); }
   for (const k of ['az', 'el', 'd', 'fov', 'sx', 'sy']) smooth(cam, k, goal[k], dt, tm);
   for (let i = 0; i < 3; i++) smooth(cam.t, i, V.t[i] + (i === 1 ? explode * UP : i === 0 ? explode * (sys ? 0 : 0.9) : 0), dt, tm);
   const shot = air ? {...cam, t: [cam.t[0] + clamp(m.drift[0] * 0.1, -2, 4), cam.t[1] - clamp(m.climb * 0.12, -0.6, 0.6), cam.t[2] + clamp(m.drift[1] * 0.1, -2, 2)]} : {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - high) * 0.86, cam.t[2] - fly.z * 0.86]};
@@ -470,12 +474,12 @@ const frame = (now) => {
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
   const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
-  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, seat: !!shot.eye, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null, box: air ? pilot.box() : null}, shot); eyeHud(m, !!shot.eye, shot);
+  const c0 = performance.now(); st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, seat: !!shot.eye, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null, box: air ? pilot.box() : null}, shot); if (hold) { const c1 = performance.now(); finish(); costs.push(Math.max(c1 - c0, performance.now() - c1) / 1000); } eyeHud(m, !!shot.eye, shot);
   if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;
   const rk = (T - (AP.ring ?? -9)) / 0.5; ring.style.opacity = rk < 1 ? 1 - rk : 0; ring.style.scale = String(0.4 + Math.min(1, rk) * 0.8);
-  if (!window.SIM_SHOWN) { step(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700); window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); setTimeout(sndLoad, 1500); }
+  if (!window.SIM_SHOWN && !hold) { step(1); load.classList.add('gone'); setTimeout(() => load.remove(), 700); window.SIM_SHOWN = true; dispatchEvent(new Event('simframe')); }
   requestAnimationFrame(frame);
 };
 document.body.dataset.tab = 'parts';
@@ -487,9 +491,18 @@ await ready;
   const programs = () => st.renderer.info.programs || [];
   // the programs finish one by one: the bar follows them
   while (!done) { const p = programs(); const n = p.filter((q) => q.isReady?.() ?? true).length; step(0.45 + 0.5 * (p.length ? n / p.length : 0)); await Promise.race([warming, new Promise((r) => setTimeout(r, 60))]); }
-  step(0.97);
+  step(0.95);
 }
-window.LIVE = {still: false, st, cam, act, get T() { return T; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, get free() { return measure(); }, get lay() { return size.lay; },
+window.LIVE = {still: false, st, cam, act, get T() { return T; }, /** The fly-in's clock, s, and how far there is to go, 1 to 0. Neither ever goes back. */ get intro() { return {t: Math.min(T, INTRO), far: arrival(T).far, dur: INTRO}; }, get tier() { return tier; }, get fps() { return perf.fps; }, get tour() { return AP.on; }, get s() { return s; }, get sys() { return sys; }, get step() { return AP.i; }, get explode() { return explode; }, get flying() { return flying; }, get free() { return measure(); }, get lay() { return size.lay; },
   /** The aircraft's box on the screen, main blades left out: the layout test compares it with the panels. */
   box() { const o = [1e9, 1e9, -1e9, -1e9]; for (const p of st.craft.hull(explode)) { const q = st.project(p.applyMatrix4(st.craft.root.matrixWorld)); if (q) { o[0] = Math.min(o[0], q[0]); o[1] = Math.min(o[1], q[1]); o[2] = Math.max(o[2], q[0]); o[3] = Math.max(o[3], q[1]); } } return o; }, get busy() { return busy(); }, pilot, setup, get sound() { return snd; }, get soundOn() { return sndOn; }};
 last = performance.now(); requestAnimationFrame(frame);
+{ // the usual frame time, from a few real frames. The quality step is picked here, not in the middle of the fly-in
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms)); const late = Promise.allSettled([sndLoad(), document.fonts?.ready]); // what used to arrive during the fly-in
+  const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]; const usual = async () => { gaps.length = costs.length = 0; const t0 = performance.now(); while (costs.length < 8 && !(costs.length > 5 && performance.now() - t0 > 350)) await nap(8); pace = clamp(mid(gaps.slice(2)), 1 / 250, 0.1); return mid(costs.slice(2)); };
+  for (;;) {
+    let c = await usual(); const slow = () => !lockTier && tier < TIERS.length - 1 && 1 / c < FLOOR[tier]; if (slow() && 1 / c > FLOOR[tier] * 0.77) c = Math.min(c, await usual()); // a close call: look twice
+    if (!slow()) break; tier = Math.min(TIERS.length - 1, tier + (1 / c < 18 ? 2 : 1)); await applyTier();
+  }
+  await Promise.race([late, nap(1500)]); Object.assign(cam, OPEN()); room.at = -9; hold = false;
+}

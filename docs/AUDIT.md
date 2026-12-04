@@ -30,7 +30,7 @@ One line per finding: `[x]` fixed, with the commit and the evidence.
 | A09 | Licence texts of three.js and the fonts | [x] | `35e9c3b` | `care.mjs`: licence texts ship with the page (`app/licences.txt`) |
 | A10 | Nose sensors look like toys | [x] | `35e9c3b` | rebuilt from the photos: `review/roundp6/stack.jpg` |
 | A11 | Cockpit: tubes and milky panes | [x] | `35e9c3b` | black interior, seats visible: `review/tmp/sy_2.png` |
-| A12 | Pilot camera: blank panel | [x] | `35e9c3b` | two displays lit from the model: `fly.mjs`, pilot camera |
+| A12 | Pilot camera: blank panel | [x] | `35e9c3b` | two displays lit from the model: `challenge.mjs`, "its displays are lit, and follow the flight" |
 | A13 | Explode stays inside the hull outline | [x] | `35e9c3b` | every system on its own path: `review/tmp/film2.png`, 15 to 17 s |
 | A14 | Side, Top and Rear also put the tail behind the right-hand panels | [x] | `35e9c3b` | `layout.mjs`: no view puts the aircraft behind a panel, 18 sizes |
 | A15 | Drivetrain view cuts the gearbox off | [x] | `35e9c3b` | `callouts.mjs`: 4 labels; `review/tmp/dr_0.png` |
@@ -52,13 +52,13 @@ One line per finding: `[x]` fixed, with the commit and the evidence.
 | A31 | Tablets get the keyboard list in the Controls card, not the touch one | [x] | `35e9c3b` | `layout.mjs` as an iPad; the card follows `pointer: coarse` |
 | A32 | 390x844 in Fly mode: title covered | [x] | `35e9c3b` | `layout.mjs`: 390x844 clean |
 | A33 | `node gpu.mjs --setup` fails | [x] | `35e9c3b` | `node gpu.mjs --setup` runs and both chips answer |
-| A34 | Button outlines have 1.4:1 contrast and the drawing's orange 2.8:1 | [x] | `35e9c3b` | outlines and the drawing's orange 3:1 or more |
+| A34 | Button outlines have 1.4:1 contrast and the drawing's orange 2.8:1 | [x] | `51aedf2` | outlines 3.0:1, the drawing's orange 3.6:1 (was 2.7:1, the first tick was wrong) |
 | A35 | The 3D picture has no name for screen readers, and the page has no main region | [x] | `35e9c3b` | label on the picture, `<main>` in the page |
 | A36 | Tab can leave the open setup panel | [x] | `35e9c3b` | `care.mjs`: Tab stays in the setup panel |
 | A37 | Phones with a notch or home bar | [x] | `35e9c3b` | `env(safe-area-inset-*)` in `style.css`; needs a real phone to prove |
 | A38 | Drift is in m/s, everything else in knots and feet | [x] | `35e9c3b` | drift in knots |
 | A39 | Far from the pad, nothing shows the way back | [x] | `35e9c3b` | `care.mjs`: the way back to the pad |
-| A40 | With a throttle plugged in, "Move the throttle to 63%" never goes away, even when flying b | [x] | `35e9c3b` | the note goes away after 10 s |
+| A40 | With a throttle plugged in, "Move the throttle to 63%" never goes away, even when flying b | [x] | `35e9c3b` | `hotas.mjs`, "the hint goes after 10 s" |
 | A41 | Raw has none of the real cross-effects between pitch and roll [TM108863, table 5] | [x] | `35e9c3b` | both largest cross-effects in `flight.js` (`Lq`, `Mp`) |
 | A42 | The README does not credit the cutaway drawing used for measuring (Mike Badrocke, AIR Inte | [x] | `35e9c3b` | README, Credits |
 | A43 | The README does not mention the 75 s wait in Fly mode | [x] | `35e9c3b` | the 75 s wait is gone; README says when the tour starts |

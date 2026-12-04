@@ -1,6 +1,67 @@
 # Status
 
-## Close-out run, started 2026-12-03
+## Close-out run, 2026-12-03 and 04: final report
+
+**The project is complete.** All 45 audit findings are fixed, and the evidence for each is in `docs/AUDIT.md`. The live page is tested and answers 200. Release v2.0 "Complete" has the film, the short and the Fly clip.
+
+### Result of each phase
+
+| Phase | Result |
+|---|---|
+| 0 Privacy | Done, with 1 step left for ED: deleting the old repo (below). 0 hits for all 13 terms in files, history and every stored object |
+| 1 The 9 must-fix findings | Done |
+| 2 The top 5 | Done: tour, nose and cockpit, explode, first flight, small and sideways screens |
+| 3 Flight model | Done: roll, ground effect and torque match the sources. 51 flight checks pass |
+| 4 and 5 The 36 other findings | Done |
+| 6 Licences and README | Done: MIT licence, third-party licence texts shipped with the page, all sources open |
+| 7 Browsers and devices | Done, with 1 speed check failing in the emulated iPad (below) |
+| 8 Media and release | Done: everything re-rendered on the RTX 4090, media checks pass, v2.0 released |
+
+### The 5 measured checks
+
+| Check | Before | After | Pass mark |
+|---|---|---|---|
+| Worst proportion against the 3-view | 2.7% | 2.7% | 3% |
+| Side outline overlap | 0.9135 | 0.9139 | 0.90 |
+| Front outline overlap | 0.9094 | 0.9094 | 0.90 |
+| Mechanism share of the frame when open | 0.1922 | 0.1977 | 0.21, **not met** |
+| Parts showing through the closed skin | 0 | 0 | 0 |
+
+### Speed on the AMD integrated graphics (Edge, while the tour runs)
+
+| Quality step | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| 1600x900 | 39 | 70 | 98 | 144 | 144 |
+| 390x844 | 45 | 144 | 144 | 144 | 144 |
+
+The page picks step 1 by itself there. Low over the grass with dust it runs at 72 fps, and 105 in normal flight (measured in Chromium).
+
+### What was tested
+
+| | Result |
+|---|---|
+| Edge, Chromium, Firefox | Every page test passes |
+| WebKit (stands in for Safari) | Every page test passes. This build has no sound, so only the "No sound" notice is tested there |
+| iPhone 15, iPad (gen 11), Pixel 7, emulated, upright and sideways | Layout, page and flight tests pass, except the iPad's flight speed |
+| 18 window sizes, 360x640 to 2560x1440 | All clean |
+| The live page (Edge) | 283 checks pass |
+
+### Not fixed, and why
+1. **The old repo still exists, private.** Deleting it needs a right that only ED can give, in a browser. Run `gh auth refresh -h github.com -s delete_repo`, then `gh repo delete SimSI2027/Apache-Teardown-old-history --yes`. The local backup folder `Apache-Teardown-backup-2026-12-03` also still holds the old history.
+2. **Mechanism share: 0.198, target 0.21.** It went up from 0.192. The rest needs more or larger openings in the skin, which this run did not make.
+3. **The emulated iPad flies at 40 fps, goal 45.** The same page on the same chip runs at 65 fps with a normal-resolution screen. The limit is WebKit on Windows showing a double-resolution screen.
+
+### Only a real device can prove
+- Speed on an iPad, touch on a phone, and the space around a notch.
+- Sound in Safari.
+- How the flying feels with real hands on the HOTAS. It was tuned with a simulated pilot.
+
+### Changed on this PC
+`node gpu.mjs --setup` set Windows graphics preferences for the test browsers (Edge, and Playwright's Chromium, Firefox and WebKit), so they use the right chip. Undo: Windows Settings, Display, Graphics.
+
+---
+
+## The run in detail
 
 ### Phase 0, privacy: done, with one step left for ED
 - The history is rewritten: 0 hits for every term in `.privacy-terms`, in all tracked files, all commits and every stored object, here and in a fresh clone of the new remote. Check: `node sims/tests/privacy.mjs [folder]`.
@@ -25,6 +86,16 @@
 
 ### Found on the way
 - **WebKit (Safari's engine) drew only the aircraft's shading, not the aircraft.** Cause: the page asked the browser to keep the canvas between frames, and WebKit then breaks anti-aliased pictures. The page never needed it. Fixed; the tests now read the picture in the frame it was drawn.
+
+### Phase 7, browsers and devices
+- **Decision:** tests run in the full Chromium. Its small test-only build ran the page at a quarter of the speed on this chip.
+- **Small screens had no drivetrain drawing.** Now it sits under the numbers on small laptops and on phones held sideways.
+- **Fly mode steps the quality down sooner** (under 46 fps), and the study view gets its own quality back afterwards.
+- **Firefox:** its emulated touch sends no pointer events, so the phone-size tests use the mouse there. The page itself needed no change.
+- **Two audit ticks had no real evidence.** The drawing's orange was still 2.7:1 and is now 3.6:1. The pilot's displays and the throttle hint got their own checks.
+
+### Phase 8, media and release
+- The videos and stills were rendered on the RTX 4090. Frames from the final code match them.
 
 ## Run of 2026-12-03, final audit
 Report only, no code changed. 45 findings, ranked, with the 5 best changes at the top: `docs/AUDIT.md`.

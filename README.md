@@ -6,20 +6,22 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.3/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v1.5/apache-fly.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
+**This project is complete.** Version 2.0 is the last planned release.
+
 ## Controls
 
-Left alone, the page tours itself. Any click, drag, scroll or key hands you control; 25 seconds of quiet hands it back.
+Left alone, the page tours itself. Any click, drag, scroll or key hands you control; 25 seconds of quiet hands it back. The tour never starts in Fly mode, while a card or the setup panel is open, or while you are using a control. If your system asks for reduced motion, it does not start by itself.
 
 | Control | What it does |
 |---|---|
 | Drag, scroll | Orbit and zoom |
 | Start-up | Runs the rotor from rest to 100% |
 | Rotor, then collective | The one input that drives the whole model |
-| Explode | Pulls every part away from its mount |
+| Explode | Pulls the aircraft apart: every system on its own path, the skin away from the frames, and each part away from its neighbours |
 | X-ray | Shows the drivetrain glowing through the skin |
 | Thermal | White-hot view, with heat following the model's power |
 | Open, Isolate, Alone | How the chosen part is shown |
@@ -28,16 +30,19 @@ Left alone, the page tours itself. Any click, drag, scroll or key hands you cont
 
 ## Fly
 
-Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach full speed. Push the collective lever up to lift off.
+Press **Fly**. The first time, a short guide takes you through start-up, lift-off, hover and landing. You can skip it, and play it again from the **Controls** card.
+
+Without the guide: **Start engines**, wait about 9 seconds for the rotor, then push the collective lever up.
 
 | Control | Mouse or touch | Keyboard | Gamepad |
 |---|---|---|---|
 | Collective: up, down | Lever | W, S (with Shift: slower) | Left stick up, down |
 | Cyclic: forward, back, sideways | Stick pad | Arrow keys | Right stick |
 | Pedals: turn | Pedal bar | A, D | Left stick left, right |
-| Engines on or off | Start engines | E | A button |
-| Assist or Raw | Assist, Raw | Q | |
-| Back to the pad | Back to the pad | R | |
+| Engines on or off | Start engines (hold it in the air) | E (hold it in the air) | A button |
+| Assist, Damped or Raw | Assist, Damped, Raw | Q | |
+| Trim | Trim | T | |
+| Back to the pad | Back to the pad (hold it in the air) | R (hold it in the air) | |
 | Chase or study camera | Chase, Front 3/4 | C | |
 | Pilot camera | Pilot | V | |
 | Sound | Sound | M | |
@@ -47,7 +52,15 @@ Press **Fly**, then **Start engines**. The rotor needs about 9 seconds to reach 
 
 **Sound** is off until you switch it on. It follows the flight: rotor beat, engine whine, blade slap, wind, and a knock when the wheels touch down.
 
-**Assist** holds the hover when you let go. **Raw** gives no help at all. There are no crashes: a hard landing or too steep an angle shows a warning and a way back to the pad.
+| Mode | What it does |
+|---|---|
+| **Assist** | Holds the hover when you let go. The easiest |
+| **Damped** | You fly it yourself, and every rotation is slowed a little. The closest to the real aircraft |
+| **Raw** | No help at all |
+
+**Trim** makes the stick's current position its middle, so you do not have to hold it forward for a whole flight.
+
+The panel shows torque and power, the rotor and core speed, and how far away the pad is and in which direction. The keys follow their place on the keyboard, so they work on any layout. There are no crashes: a hard landing or too steep an angle shows a warning and a way back to the pad.
 
 ### Helicopter behaviour
 
@@ -66,11 +79,11 @@ Stopping the engines in a hover between about 15 and 800 ft ends in a hard landi
 | **Hover box** | Hold a 3 m box over the pad for 30 s. Leaving it starts the clock again | 100 less the average distance from the middle |
 | **Precision landing** | Fly 98 m and land on the marked spot, nose to the north | 50 for distance, 30 for a soft touchdown, 20 for heading |
 
-Best scores stay in your browser, one for Assist and one for Raw.
+Best scores stay in your browser, one for each mode. A flight counts for the mode that helped you most.
 
 ### Joystick, throttle and pedals
 
-Plug them in, press any button on one of them, and fly. Each device is read on its own, in any order, and can be unplugged and plugged back in during a flight. Use Edge or Chrome.
+Plug them in, press any button on one of them, and fly. Each device is read on its own, in any order, and can be unplugged and plugged back in during a flight. Edge and Chrome are tested with real devices.
 
 | Devices | Support |
 |---|---|
@@ -85,7 +98,8 @@ Plug them in, press any button on one of them, and fly. Each device is read on i
 | Pedals, or stick twist without pedals | Tail rotor |
 | Toe brakes | Wheel brakes. Press and let go to release the parking brake; hold both at a standstill to set it |
 | Throttle button 15 (LTB, on the left lever) | Engines on or off. Hold it to stop them in the air |
-| Stick button 4 (S4, the paddle) | Assist or Raw |
+| Stick button 4 (S4, the paddle) | Assist, Damped or Raw |
+| Stick button 7 | Trim |
 | Stick button 5 (S1) | Back to the pad. Hold it in the air |
 | Stick button 3 (S3) | Chase or study camera |
 | Stick hat | Look around |
@@ -93,7 +107,7 @@ Plug them in, press any button on one of them, and fly. Each device is read on i
 The trigger is never used.
 
 - **The collective never jumps.** If the lever and the aircraft disagree, a ring on the page's lever shows where yours is. Move it there to take over.
-- **In Assist** the page trims up to 4% around your lever to hold the height. In Raw the lever is all there is.
+- **In Assist** the page trims up to 4% around your lever to hold the height. In Damped and Raw the lever is all there is.
 - **Setup:** Fly, then **Controls**, then **Set up joystick, throttle, pedals**. It shows every axis live. Press **Bind** and move a control to bind it, and set invert, dead zone, curve and calibration for each. **Reset to defaults** undoes everything. Settings stay in your browser.
 - **T.A.R.G.E.T.:** in combined mode, Thrustmaster's software shows all devices to the browser as one. The page then sees one joystick: bind its controls in the setup panel, or close T.A.R.G.E.T. to get the separate devices back.
 - [probe.html](https://simsi2027.github.io/Apache-Teardown/probe.html) shows the raw values of every device.
@@ -106,6 +120,8 @@ The flight model is tested against NASA flight-test reports:
 | Power in a hover | 1,963 hp | 1,970 hp |
 | Collective at 60 knots | 45.7% | about 45% |
 | Turn rate after 2 s with no pedal | 22° per second | 24° per second |
+| Roll rate half a second after one inch of stick | 13° per second | 13° per second |
+| Power saved by the ground, rotor 4.6 m up | 16% | 16% |
 | Nose angle at 60 knots | 1.9° up | 1.9° up |
 
 ## Subsystems
@@ -125,7 +141,8 @@ Numbers marked **approx.** on the page are calculated or have no open source: en
 | Proportions against the 3-view, worst | 2.7% | 3% |
 | Side outline against the drawing (overlap) | 0.91 | 0.90 |
 | Front outline against an AH-64D photo (overlap) | 0.91 | 0.90 |
-| Mechanism visible when open, share of the whole frame around the aircraft | 0.192 | 0.21, not met |
+| Mechanism visible when open, share of the whole frame around the aircraft | 0.198 | 0.21, not met |
+| Parts showing through the closed skin | 0 | 0 |
 
 ### How fast it runs
 
@@ -134,17 +151,27 @@ The page picks one of five quality steps by itself.
 | Graphics | Automatic step | Tour, 1600x900 | Fly, 1600x900 | Fly, phone size |
 |---|---|---|---|---|
 | RTX 4090 | 0, full quality | 60 (test browser's limit) | 60 (test browser's limit) | not measured |
-| AMD integrated graphics | 1 | 66 | 76 low over dust, 94 at height | 144 (screen limit) |
-| No graphics chip (software rendering) | 4, lowest | 32 | 34 | not measured |
+| AMD integrated graphics | 1 | 71 | 72 low over dust, 105 at height | 144 (screen limit) |
+| No graphics chip (software rendering) | 4, lowest | 32 | not measured | not measured |
 
 Frames per second at each quality step on the integrated graphics, while the tour runs:
 
 | Step | 0 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| 1600x900 | 31 | 71 | 88 | 144 | 144 |
-| 390x844 | 46 | 144 | 144 | 144 | 144 |
+| 1600x900 | 39 | 70 | 98 | 144 | 144 |
+| 390x844 | 45 | 144 | 144 | 144 | 144 |
 
-The page is a 27 KB HTML file with the preview-card tags and a loading screen; the script, the sound engine and the fonts are files in `app/`, fetched after the first paint. It needs a web server (modules do not load from `file://`); the tests start one.
+The page is a 30 KB HTML file with the preview-card tags and a loading screen; the script, the sound engine and the fonts are files in `app/`, fetched after the first paint. It needs a web server (modules do not load from `file://`); the tests start one.
+
+### Where it is tested
+
+| | Browser or device | Result |
+|---|---|---|
+| Computers | Edge, Chromium, Firefox, and WebKit (the engine behind Safari) | The page tests pass in each. This WebKit has no sound, so sound is tested in the other three |
+| Phones and tablets, emulated | iPhone 15, iPad, Pixel 7, upright and sideways | Layout, controls and flight pass. The iPad emulation flies at 40 fps instead of 45 |
+| Window sizes | 18 sizes from 360x640 to 2560x1440 | No panel covers the aircraft or another panel |
+
+Only a real device can prove these: speed on an iPad, touch on a phone, and sound in Safari.
 
 Tests run on the integrated graphics and renders on the RTX 4090. `gpu.mjs` picks the browser for each, reads back which chip really ran, and stops if it is the wrong one. On a computer with one graphics chip, set `GPU=any`.
 
@@ -152,8 +179,9 @@ Tests run on the integrated graphics and renders on the RTX 4090. `gpu.mjs` pick
 
 ```
 npm install
-node sims/build.mjs apache-demo   # out/dist/apache-demo.html (27 KB) and out/dist/app/ (script, sound, fonts)
+node sims/build.mjs apache-demo   # out/dist/apache-demo.html (30 KB) and out/dist/app/ (script, sound, fonts)
 node sims/site.mjs                # index.html and app/ for GitHub Pages
+sh sims/tests/all.sh             # every test of the page
 node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
 node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals
@@ -164,10 +192,18 @@ sh sims/media.sh                  # the stills and videos
 
 ## Credits
 
-Built with the methods and kits of [elvarofficial/teardown](https://github.com/elvarofficial/teardown) and [Nyxera0x/cutaway](https://github.com/Nyxera0x/cutaway), both MIT. Their licences are in [licenses](licenses).
+This repo is [MIT licensed](LICENSE). The parts it builds on keep their own licences, all in [licenses](licenses). The page ships the notices of what it uses in `app/licences.txt`:
+
+| Part | Licence |
+|---|---|
+| [three.js](https://threejs.org), the 3D engine | MIT |
+| [Inter](https://rsms.me/inter/), the page's font | SIL Open Font License 1.1 |
+| [JetBrains Mono](https://www.jetbrains.com/lp/mono/), the film's font for numbers | SIL Open Font License 1.1 |
+| [elvarofficial/teardown](https://github.com/elvarofficial/teardown) and [Nyxera0x/cutaway](https://github.com/Nyxera0x/cutaway), the methods and kits | MIT |
 
 Photos and drawings used for measuring only. None of them are in this repo:
 
+- Cutaway drawing of the Apache by Mike Badrocke, AIR International, 1994
 - [Front 3/4](https://commons.wikimedia.org/wiki/File:AH-64D_Apache_Longbow_%284692970%29.jpg), U.S. Army photo by Charles Rosemond, Public domain
 - [Front 3/4](https://commons.wikimedia.org/wiki/File:00-05159_AH-64D_1-2nd_Avn;_Camp_Eagle,_Wonju,_South_Korea_US_%283098520806%29.jpg), Jerry Gunner from Lincoln, UK, CC BY 2.0
 - [Front 3/4](https://commons.wikimedia.org/wiki/File:Boeing_AH-64E_Apache_%2830874933072%29.jpg), Tomás Del Coro from Las Vegas, Nevada, USA, CC BY-SA 2.0

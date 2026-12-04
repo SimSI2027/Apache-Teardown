@@ -138,7 +138,7 @@ export class Part {
   at(x, y, z, rx = 0, ry = 0, rz = 0) { return new M4().compose(V(x, y, z), new Q().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)); }
   box(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), mat, this.at(x, y, z, rx, ry, rz)); }
   /** Box with rounded edges. */
-  rbox(mat, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(GEO.low && (r < 0.04 || Math.max(w, h, d) < 0.5) ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, GEO.low ? 1 : 2, Math.min(r, w * 0.49, h * 0.49, d * 0.49)), mat, this.at(x, y, z, rx, ry, rz)); }
+  rbox(mat, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(GEO.low && (r < 0.04 || Math.max(w, h, d) < 0.5) ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, GEO.low || r <= 0.006 ? 1 : 2, Math.min(r, w * 0.49, h * 0.49, d * 0.49)), mat, this.at(x, y, z, rx, ry, rz)); }
   /** Cylinder or cone between two points. */
   cyl(mat, a, b, r0, r1 = r0, sides = 16, open = false) {
     if (GEO.low && Math.max(r0, r1) < 0.009) return this;

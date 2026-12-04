@@ -108,7 +108,7 @@ export function buildCockpit(node) {
       for (const s of [1, -1]) {
         // a display: raised bezel, buttons on all four sides, the picture from the model
         const b = at(da, s * 0.225, 0.008); p.rbox('dark', 0.026, 0.215, 0.215, 0.008, b.x, b.y, b.z, 0, 0, t); const q = at(da, s * 0.225, 0.0225); screen(p, q.x, q.y, q.z, 0.15, t, f ? (s > 0 ? 2 : 3) : (s > 0 ? 1 : 0));
-        for (let i = -2; i <= 2; i++) for (const [a, z] of [[0.092, i * 0.028], [-0.092, i * 0.028], [i * 0.028, 0.092], [i * 0.028, -0.092]]) { const k = at(da + a, s * 0.225 + z, 0.024); p.rbox('head', 0.008, 0.012, 0.014, 0.002, k.x, k.y, k.z, 0, 0, t); }
+        for (let i = -2; i <= 2; i++) for (const [a, z] of [[0.092, i * 0.028], [-0.092, i * 0.028], [i * 0.028, 0.092], [i * 0.028, -0.092]]) { const k = at(da + a, s * 0.225 + z, 0.024); if (f) p.box('head', 0.008, 0.012, 0.014, k.x, k.y, k.z, 0, 0, t); else p.rbox('head', 0.008, 0.012, 0.014, 0.002, k.x, k.y, k.z, 0, 0, t); }
         for (const a of [0.092, -0.092]) { const k = at(da + a, s * 0.317, 0.02); p.cyl('box', k, at(da + a, s * 0.317, 0.034), 0.007, 0.006, 12); }
         p.n('displays');
       }
@@ -119,7 +119,11 @@ export function buildCockpit(node) {
         for (const s of [1, -1]) { p.tube('seat', [[l.x, l.y - 0.02, s * 0.09], [l.x + 0.07, l.y - 0.03, s * 0.125], [l.x + 0.08, l.y - 0.12, s * 0.125]], 0.018, 16, 10); p.cyl('line', V(l.x + 0.078, l.y + 0.0, s * 0.125), V(l.x + 0.078, l.y - 0.012, s * 0.125), 0.008, 0.008, 10); }
       } else {
         // standby instruments between the pilot's displays, and the switch panel under the hood
-        for (const [a, z] of [[0.115, 0.034], [0.115, -0.034], [0.045, 0.0], [-0.03, 0.0]]) { const r = a === 0.045 ? 0.036 : 0.028; p.lathe('head', [[0, r + 0.005], [0.008, r + 0.004], [0.008, r]], at(a, z, 0), V(c, s0, 0), 26); p.cyl('void', at(a, z, 0), at(a, z, 0.004), r, r, 24); beam(p, 'line', at(a, z, 0.006), at(a + r * 0.7, z + r * 0.3, 0.006), 0.003, 0.002, V(c, s0, 0)); }
+        for (const [a, z] of [[0.115, 0.034], [0.115, -0.034], [0.045, 0.0], [-0.03, 0.0]]) { const r = a === 0.045 ? 0.036 : 0.028; p.lathe('head', [[0, r + 0.005], [0.008, r + 0.004], [0.008, r]], at(a, z, 0), V(c, s0, 0), 26); p.cyl('void', at(a, z, 0), at(a, z, 0.004), r, r, 24); beam(p, 'line', at(a, z, 0.006), at(a + r * 0.7, z + r * 0.3, 0.006), 0.003, 0.002, V(c, s0, 0)); for (let i = 0; i < 11; i++) { const w = (i / 10 - 0.5) * 4.6; const [u, v] = [Math.cos(w), Math.sin(w)]; const r0 = i % 5 ? 0.82 : 0.7; beam(p, 'line', at(a + u * r * r0, z + v * r * r0, 0.0046), at(a + u * r * 0.94, z + v * r * 0.94, 0.0046), 0.0016, 0.0006, V(c, s0, 0)); } }
+        // photo cockpit_front: the keypad, the switch row and its labels, and the quarter-turn fasteners that hold each unit in the panel
+        { const b = at(-0.105, 0.225, 0.004); p.rbox('dark', 0.012, 0.085, 0.2, 0.004, b.x, b.y, b.z, 0, 0, t); for (let i = 0; i < 4; i++) for (let j = 0; j < 9; j++) { const k = at(-0.077 - i * 0.018, 0.145 + j * 0.02, 0.012); p.box('head', 0.006, 0.012, 0.014, k.x, k.y, k.z, 0, 0, t); } }
+        { const b = at(-0.105, -0.225, 0.004); p.rbox('dark', 0.012, 0.085, 0.2, 0.004, b.x, b.y, b.z, 0, 0, t); for (let i = 0; i < 12; i++) { const [u, v] = [-0.085 - (i > 5) * 0.04, -0.145 - (i % 6) * 0.032]; p.cyl('box', at(u, v, 0.01), at(u + 0.006, v, 0.024), 0.0028, 0.0036, 6); const l = at(u + 0.016, v, 0.0104); p.box('line', 0.001, 0.003, 0.016, l.x, l.y, l.z, 0, 0, t); } }
+        for (const s of [1, -1]) for (const [u, v] of [[0.155, 0.112], [-0.045, 0.112], [0.155, 0.338], [-0.045, 0.338], [-0.14, 0.332], [-0.14, 0.118], [0.155, 0.075], [-0.14, 0.04]]) p.cyl('head', at(u, s * v, 0), at(u, s * v, 0.0025), 0.005, 0.0045, 8);
       }
       if (f) for (let i = 0; i < 12; i++) { const k = at(0.145, (i - 5.5) * 0.064, 0.0); p.cyl(i % 4 ? 'line' : 'brass', k, at(0.145, (i - 5.5) * 0.064, 0.02), 0.005, 0.004, 8); }
       // stick, collective, pedals, side consoles with their switch panels

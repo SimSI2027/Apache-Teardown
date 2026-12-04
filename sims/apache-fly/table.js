@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 const START = 7.4; // seconds after the engines are switched on: the rotor already turns in frame 0
 export const SCALE = 10; // the rotor is drawn at 1/10 speed
 // film seconds to flight seconds per second: calmer where the struts extend and where they take the weight again
-export const rate = (t) => lerp(lerp(lerp(1.4, 2.4, ss(1.9, 2.6, t)), 2.8, ss(3.4, 4.2, t)), 1.1, ss(6.9, 7.3, t));
+export const rate = (t) => lerp(lerp(lerp(1.4, 2.4, ss(1.9, 2.6, t)), 2.8, ss(3.4, 4.2, t)), 1.8, ss(6.9, 7.3, t));
 
 /** The scripted flight, sampled every 1/240 s of film. */
 export function fly(TL) {

@@ -236,6 +236,8 @@ Assist is our own simple stability system, not the aircraft's. Damped gives dire
 | Landing at 0.6 m/s | 1.17 x weight | |
 | Landing at 10 ft/s | 3.3 x weight, full stroke | about 3 g, full stroke |
 
+The tail wheel touches first. Assist then lowers the nose at 0.4 m/s (invented) until the main wheels carry, instead of dropping the lever. Each wheel that has been 6 cm or more off the ground makes one knock when it touches again (`knock` in `sound.js`, levels by ear).
+
 ## 10. Rotor and control linkages
 
 `apache-shared/linkage.js`: pure functions, no three.js. Tests: `node sims/tests/linkage.test.mjs` (the numbers) and `node sims/tests/clear.mjs` (nothing that moves cuts through anything else, over its whole travel).

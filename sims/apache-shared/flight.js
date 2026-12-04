@@ -53,7 +53,8 @@ export const F = {
 F.ratingQ = (K.ratingHp * HP) / om0; // N m at the rotor, the transmission's rating at 100% rpm
 F.trimTr = (-tail0() * F.finH) / F.mRoll; // the stick's middle is the hover trim: the disc leans left against the tail rotor
 function tail0() { return qHover / F.arm; }
-const stood = {x: LEGS.map((l) => l.xs), d: LEGS.map((l) => l.ds), f: LEGS.map((l) => l.load / K.weight)}; const hung = {x: [0, 0, 0], d: [0, 0, 0], f: [0, 0, 0]}; // the gear, standing and hanging
+const stood = {x: LEGS.map((l) => l.xs), d: LEGS.map((l) => l.ds), f: LEGS.map((l) => l.load / K.weight), air: [0, 0, 0], n: [0, 0, 0], v: [0, 0, 0]}; const hung = {x: [0, 0, 0], d: [0, 0, 0], f: [0, 0, 0], air: [9, 9, 9], n: [0, 0, 0], v: [0, 0, 0]}; // the gear, standing and hanging
+const REAL = 0.06; // m a wheel must have been off the ground for its next contact to be a touchdown: a strut that swings out never lifts its wheel that far
 
 /** Wind over the ground at time t and height z: a steady breeze with slow gusts, weaker near the floor. */
 export const windAt = (t, z, k = 1) => {
@@ -154,7 +155,8 @@ function assist(s, c, dt, air) {
     const e = a.alt === null ? 0 : a.alt - s.h; a.hi = a.alt === null ? 0 : clamp((a.hi ?? 0) + 1.2 * e * dt, -F.trim, F.trim);
     coll = c.lever + (s.ground ? 0 : clamp(5 * e + a.hi - (a.alt === null ? 1.5 : 6) * s.vh, -F.trim, F.trim)); a.ic = coll;
   } else if (s.ground) {
-    a.alt = null; coll += (c.climb > 0.05 ? c.climb * (s.light > 0.3 ? 26 : 7.2) : -22) * dt;
+    // the tail wheel touches first. Until the main wheels carry, the lever lets the nose down at 0.4 m/s instead of dropping it
+    const down = s.gear.f[0] + s.gear.f[1] > 0.03; a.alt = null; coll += (c.climb > 0.05 ? c.climb * (s.light > 0.3 ? 26 : 7.2) : down ? -22 : clamp(-34 * (0.4 + s.vh), -10, 14)) * dt;
   } else {
     // without engines the lever holds the rotor at 100%; near the ground it spends that energy to soften the touchdown
     if (dead) {
@@ -198,8 +200,8 @@ export function step(s, c, dt) {
   if (c.assist) { const base = shaftQ - F.arm * (tailOf(0) + finY) + F.Izz * (at(F.Nv) * v); const o = assist(s, c, dt, {tail: s.tail ?? 0, fin: finY, yaw: base}); ({lon, lat, coll, sas} = o); pdl = o.ped; } else sas = {...s.sas, uc: 0, vc: 0, iu: 0, iv: 0, psi: s.psi, hold: null, alt: null, ic: s.coll};
   // Damped: your hands move the controls, the system only adds a little against every rotation
   if (!c.assist && c.damp && !s.ground) { const d = F.damp; const add = (k, v, m) => clamp(k * v, -m, m); lon += add(d.q, s.q, d.lon); lat -= add(d.p, s.p, d.lat); pdl -= add(d.r, s.r, d.ped); }
-  // the lever stays down on the ground until the rotor is up to 90%
-  if (s.ground && nr < 0.9) coll = 0;
+  // standing on its main wheels, the lever stays down until the rotor is up to 90%
+  if (s.gear.f[0] + s.gear.f[1] > 0.12 && nr < 0.9) coll = 0;
   const quick = c.power ? 60 : 140; coll = s.coll + clamp(coll - s.coll, -quick * dt, quick * dt); // % per second
   const stabT = stabOf(Math.max(0, u) / KT, coll, nr); const stab = s.stab + clamp(stabT - s.stab, -STAB.rate * dt, STAB.rate * dt); // only shown: its push is part of stabM
   const lag = (from, to, tau) => from + (to - from) * (1 - Math.exp(-dt / tau));
@@ -243,17 +245,17 @@ export function step(s, c, dt) {
   if (vrs > 0.01) { const w0 = vrs * F.shudder; L += w0 * F.Ixx * Math.sin(t * 13.1); M += w0 * 0.6 * F.Iyy * Math.sin(t * 10.3 + 1); fz += w0 * 0.5 * F.mass * Math.sin(t * 16.7 + 2); } // unsteady air: it shakes
 
   // ---- wheels: strut and tyre (gear.js). Brakes on, or free to roll with a brake per main wheel and a castering tail wheel
-  let light = 0; let touch = false; let ext = 0; let agl = 1e4; const gear = {x: [0, 0, 0], d: [0, 0, 0], f: [0, 0, 0], w: 0};
+  let light = 0; let touch = false; let ext = 0; let agl = 1e4; const gear = {x: [0, 0, 0], d: [0, 0, 0], f: [0, 0, 0], w: 0, air: [...s.gear.air], n: [...s.gear.n], v: [...s.gear.v]}; // air, n, v: how far it has been off the ground (m), touchdowns so far and the sink of the last one, wheel by wheel. Only heard, never flown
   F.wheels.forEach(([x, y], i) => {
     const z = F.cgH + F.strut; // the wheel hangs this far below the centre of gravity
     const r = toWorld(x, y, z); const high = s.h - r[2]; agl = Math.min(agl, high);
-    if (i < 2) ext += clamp(high / F.strut + 1) / 2;
+    if (i < 2) ext += clamp(high / F.strut + 1) / 2; gear.air[i] = Math.max(gear.air[i], high);
     const pv = toWorld(s.q * z - s.r * y, s.r * x - s.p * z, s.p * y - s.q * x); // velocity of the contact point
     const vz = -s.vh + pv[2];
     if (high >= 0 && !s.gear.x[i]) return;
     const g = press(LEGS[i], Math.max(0, -high), high < 0 ? vz : 0, s.gear.x[i], dt); const f = Math.min(g.f, K.weight * 4); gear.x[i] = g.x; gear.d[i] = g.d; gear.f[i] = f / K.weight; gear.w = Math.max(gear.w, f > 0 ? Math.abs(g.w) : 0);
     if (f <= 0) return;
-    touch = true; light += f / K.weight;
+    touch = true; light += f / K.weight; if (gear.air[i] > REAL) { gear.n[i]++; gear.v[i] = Math.max(0, vz); } gear.air[i] = 0;
     const sn = s.vn + pv[0]; const se = s.ve + pv[1]; const grip = (k) => (-k * f) / (Math.hypot(sn, se) + 0.12);
     let gn = grip(F.grip) * sn; let ge = grip(F.grip) * se;
     // the parking brake holds a standing aircraft; on a run-on landing it only drags

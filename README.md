@@ -6,11 +6,11 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-fly.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
-**This project is complete.** Version 2.0.1 is the last planned release.
+**New in v2.1:** landing gear that carries the weight, and rotor and tail controls that follow your stick, lever and pedals.
 
 ## Controls
 
@@ -124,6 +124,18 @@ The flight model is tested against NASA flight-test reports:
 | Power saved by the ground, rotor 4.6 m up | 16% | 16% |
 | Nose angle at 60 knots | 1.9° up | 1.9° up |
 
+## Landing gear and controls
+
+| Part | What you see | Based on |
+|---|---|---|
+| Main gear | The struts sit compressed and the tyres flatten on the ground. As the collective rises the aircraft climbs on them, the wheels go light, and it lifts off. A landing compresses them by how fast you came down | Published Army landing gear report [(USARTL)](https://archive.org/details/DTIC_ADA048891) |
+| Weight on wheels | A readout of the weight on the wheels and the load in each strut, beside the flight numbers | Worked out from the flight model |
+| Swashplate, pitch links, blades | The stick tilts the swashplate, the links turn each blade as it goes round, and the disc leans. The lever raises it. Blades cone up in flight and droop at rest | Published Army flight tests [(AEFA 84-10)](https://archive.org/details/DTIC_ADA170594) |
+| Tail rotor | The pedals slide the ring that turns the tail blades. There is no rudder: the real aircraft has none | Same report, photos |
+| Stabilator | Moves by itself with speed and collective, on its real hinge | Same report's schedule |
+
+Some sizes have no open source and are marked **approx.** in [docs/SPEC.md](docs/SPEC.md): strut travel and damping, the tail wheel's leg, the swashplate's and links' sizes, and how far the blades droop. Press **Rotor head and radar** or **Tail rotor** to watch the controls work.
+
 ## Subsystems
 
 Rotor head and Longbow radar, engines, drivetrain, cockpit, nose sensors, tail rotor and airframe. Each has its own camera and labels. The gun and stores are outside shapes only.
@@ -151,15 +163,15 @@ The page picks one of five quality steps by itself.
 | Graphics | Automatic step | Tour, 1600x900 | Fly, 1600x900 | Fly, phone size |
 |---|---|---|---|---|
 | RTX 4090 | 0, full quality | 60 (test browser's limit) | 60 (test browser's limit) | not measured |
-| AMD integrated graphics | 1 | 62 | 62 low over dust, 92 at 60 knots | 144 (screen limit) |
+| AMD integrated graphics | 1 | 58 | 51 low over dust, 56 at 60 knots | 107 low over dust, 118 at 60 knots |
 | No graphics chip (software rendering) | 4, lowest | 32 | not measured | not measured |
 
 Frames per second at each quality step on the integrated graphics, while the tour runs:
 
 | Step | 0 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| 1600x900 | 31 | 66 | 90 | 144 | 144 |
-| 390x844 | 35 | 140 | 144 | 144 | 144 |
+| 1600x900 | 31 | 58 | 88 | 144 | 144 |
+| 390x844 | 37 | 139 | 144 | 144 | 144 |
 
 The page is a 30 KB HTML file with the preview-card tags and a loading screen; the script, the sound engine and the fonts are files in `app/`, fetched after the first paint. It needs a web server (modules do not load from `file://`); the tests start one.
 
@@ -182,6 +194,7 @@ npm install
 node sims/build.mjs apache-demo   # out/dist/apache-demo.html (30 KB) and out/dist/app/ (script, sound, fonts)
 node sims/site.mjs                # index.html and app/ for GitHub Pages
 sh sims/tests/all.sh             # every test of the page
+node sims/tests/regress.mjs       # the flight against the recorded baseline
 node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
 node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals

@@ -1,5 +1,78 @@
 # Status
 
+## v2.1: landing gear, moving controls and detail (2026-12-04): short report
+
+Version 2.1.0 is live and released. **It flies exactly as before**: every in-air trace (hover, pedal turn, forward flight, climb, steps, autorotation glide, vortex ring) is identical to the baseline.
+
+| | Baseline (v2.0.1) | v2.1 | Allowed |
+|---|---|---|---|
+| Rotor to 99%, s | 9.258 | 9.258 | 0.05 |
+| Lift-off collective | 61.24% | 61.62% | 1.5 |
+| Lift-off, s | 4.525 | 4.458 | 0.35 |
+| Touchdown sink, m/s | 0.554 | 0.548 | 0.05 |
+| Autorotation touchdown, 70 kt and hover, m/s | 0.678, 0.434 | 0.678, 0.434 | 0.1 |
+| Worst proportion | 2.7% | 2.7% | 3% |
+| Side outline overlap | 0.9140 | 0.9149 | 0.90 |
+| Front outline overlap | 0.9094 | 0.9106 | 0.90 |
+| Mechanism share | 0.1981 | 0.1985 | 0.18 |
+| Parts showing through the skin | 0 | 0 | 0 |
+
+### Frames per second on the AMD integrated graphics, 1600x900
+
+Old and new ran one after the other. Each cell is tour / 60 knots / low over dust.
+
+| Step | Baseline (v2.0.1) | v2.1 |
+|---|---|---|
+| 0 | 31 / 30 / 26 | 31 / 33 / 29 |
+| 1, automatic | 57 / 49 / 40 | 58 / 56 / 51 |
+| 2 | 91 / 63 / 57 | 88 / 70 / 68 |
+| 3 and 4 | 144 | 144 |
+
+- **Slower by 3%:** the tour at step 2 (88 against 91). The wide study views at step 2 are 2 to 4% slower too. Everything else is level or faster, and Fly at step 1 stays above its target of 45.
+- **Phone size:** level at every step (139 against 140 at step 1) and faster in Fly.
+- The v2.0.1 report below lists higher speeds for the same build (66 and 92). That was another session; this table compares both builds today.
+
+### Sourced and approx.
+
+| Part | Sourced | Approx. |
+|---|---|---|
+| Landing gear | Layout, main tyre, arm length, design landing, two drop tests [USARTL]; 13 cm wheel hang off an AH-64D photo | Axle travel, gas column, damping, the whole tail leg |
+| Rotor controls | Control path, blade angles at full stick [AEFA84]; coning worked out from the blade's inertia | Swashplate, horn, link and scissor sizes; droop at rest |
+| Tail rotor | Blade angles at full pedal, sliding ring and four links [AEFA84] | Sizes of the ring, lever and links |
+| Stabilator | Span, chords, travel and the automatic schedule [AEFA84] | Thickness, tip height, hinge position, its speed of 8° a second |
+| Added detail | Placed from the photos in `ref\` | Every size |
+
+### Decisions made without asking
+
+- **Ride height** follows the AH-64D photo (wheels hang 13 cm), not the prototype's 19 cm.
+- **The flight model reads nothing back** from the gear's new look, the linkages or the stabilator, so none of them can change how it flies in the air.
+- **Droop at rest** is 0.7 m at the tip. The two sides of the photos gave 0.98 and 0.46 m.
+- **The study views** hold the aircraft still while the controls move.
+- **Rotor view** starts from above, then sinks below the blades, because the linkages cannot be seen from above.
+- **Blade direction:** the old code turned the leading edge down with collective. It now turns up.
+- **Belly aerials** stay. They are on the D model and missing from the A-model drawing; the side check still improved.
+- **Speed:** about 20,000 triangles of internals that no outside view ever shows are left out until something opens, and small boxes use one rounding step instead of two.
+
+### Tests
+
+Everything ran on the AMD integrated graphics (Chromium and Firefox name the chip; WebKit hides its name). The same counts pass on the live page and locally.
+
+| | Checks | Result |
+|---|---|---|
+| Chromium | 320 | All pass. Another 123 (flight, gear, linkage and model numbers, layout, clearance) run locally only and pass |
+| Firefox | 320 | All pass |
+| WebKit | 291 | All pass. This build has no sound, so 2 of the 31 sound checks run |
+| iPhone 15 and Pixel 7, upright and sideways | layout, smoke, flight | All pass |
+| iPad (gen 11), upright and sideways | the same | All pass except flight speed |
+| The 45 audit findings | 45 | All pass |
+
+- **Still failing: iPad flight speed.** The emulated iPad flies at 41 and 42 fps, goal 45. v2.0.1 gave 39 to 41. The page itself limits it (49 fps with nothing drawn). The bar was not lowered.
+- **Media:** hero, card, film, short and Fly clip were all rendered again on the RTX 4090, and pass the media checks. The film's beats look different now: the rotor head carries its linkages, the blades cone, and the tailplane comes apart.
+
+### Where this was built
+
+The work from Phase 2 on was done in a git worktree at `out/wt` (branch `v2.1`) and pushed to `main` on GitHub. The main folder still holds an older copy of the same changes, not committed. Every change in it is in the pushed history. To catch up there, keeping the old copy as a stash: `git stash push -u -m old-copy`, then `git pull`.
+
 ## Final check of v2.0, released as v2.0.1 (2026-12-04): final report
 
 **The project is closed.** 41 of the 45 audit findings were still fixed. 4 were not, and are fixed now. Version 2.0.1 is live and released.

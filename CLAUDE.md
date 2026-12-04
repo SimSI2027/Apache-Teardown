@@ -124,3 +124,4 @@ at 0.2 s. Fix collisions with numbers in the parameter block, never with the cam
 - Never cite Army manuals; open sources only.
 - Privacy search terms live only in .privacy-terms (gitignored); never write them into any tracked file, log or commit message.
 - Tests use only Playwright's own browsers (Chromium, Firefox, WebKit), never an installed one such as Edge or Chrome: 0 entries for them in the Windows graphics settings.
+- Never make anything worse: record a baseline before a change and prove after it that nothing regressed.

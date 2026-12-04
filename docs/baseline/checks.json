@@ -1,0 +1,45 @@
+{
+ "proportions": {
+  "fuselage length": {
+   "got": 0.8276,
+   "want": 0.829,
+   "off": -0.2
+  },
+  "main rotor diameter": {
+   "got": 0.825,
+   "want": 0.825,
+   "off": 0
+  },
+  "rotor plane height": {
+   "got": 0.2085,
+   "want": 0.203,
+   "off": 2.7
+  },
+  "canopy top": {
+   "got": 0.1622,
+   "want": 0.158,
+   "off": 2.7
+  },
+  "wingspan": {
+   "got": 0.3029,
+   "want": 0.295,
+   "off": 2.7
+  },
+  "tail rotor diameter": {
+   "got": 0.1576,
+   "want": 0.157,
+   "off": 0.4
+  },
+  "nose to windscreen": {
+   "got": 0.0702,
+   "want": 0.07,
+   "off": 0.2
+  }
+ },
+ "worst": 2.7,
+ "iou_side": 0.9139831087752343,
+ "mech_bbox": 0.19809519064700412,
+ "mech_sil": 0.7596923909755282,
+ "iou_front_photo": 0.9094053199081843,
+ "fin": 15.049544334411621
+}

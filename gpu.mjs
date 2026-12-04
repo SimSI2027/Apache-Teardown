@@ -1,4 +1,4 @@
-// Which graphics chip runs what. Tests: installed Edge, on the integrated GPU. Captures: Playwright's Chromium, on the RTX 4090.
+// Which graphics chip runs what. Only Playwright's own browsers are used. Tests: its full Chromium, on the integrated GPU. Captures: its headless shell, on the RTX 4090.
 // Windows decides by executable (Settings > Display > Graphics). `node gpu.mjs --setup` writes those two preferences, `node gpu.mjs` checks them.
 // Every launch reads the renderer string back, prints it, and throws on software rendering or the wrong chip. GPU=any skips the chip check.
 import {execFileSync} from 'node:child_process';
@@ -10,7 +10,7 @@ import {CHROMIUM, DIST, playwright} from './paths.mjs';
 
 export const ARGS = ['--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--hide-scrollbars'];
 const ROLES = {
-  test: {channel: 'msedge', want: /AMD|Intel/i, pref: 1},
+  test: {channel: 'chromium', want: /AMD|Intel/i, pref: 1},
   capture: {executablePath: CHROMIUM, want: /NVIDIA/i, pref: 2},
 };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,8 +50,9 @@ function as(b) {
 
 /** Start the browser for a role ('test' or 'capture') and prove which chip it got. */
 export async function launch(role, opts = {}) {
+  role = process.env.ROLE || role; // ROLE=capture: a measuring script on the RTX, while the integrated chip is busy with the page tests
   const {want, pref, ...how} = ROLES[role]; const other = role === 'test' && /firefox|webkit|chromium/.test(process.env.BROWSER || '') ? process.env.BROWSER : '';
-  // BROWSER=firefox, webkit or chromium runs a test there instead of in Edge. Their renderer is logged, not enforced: WebKit on Windows does not say which chip it uses
+  // BROWSER=firefox, webkit or chromium runs a test there instead. Their renderer is logged, not enforced: WebKit on Windows does not say which chip it uses
   const b = await (other ? playwright()[other].launch(other === 'chromium' ? {channel: 'chromium', args: ARGS} : other === 'firefox' ? {firefoxUserPrefs: {'webgl.force-enabled': true, 'webgl.disabled': false, 'webgl.enable-debug-renderer-info': true, 'media.autoplay.default': 0}} : {}) : playwright().chromium.launch({...how, headless: opts.headless ?? true, args: [...ARGS, ...(opts.args || [])]}));
   const p = await b.newPage(); const gpu = await rendererOf(p); await p.close();
   console.error(`gpu (${role}${other && `, ${other} ${b.version()}`}): ${gpu}`); b.gpu = gpu; as(b); if (other) return b;
@@ -64,8 +65,7 @@ export async function launch(role, opts = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--setup')) {
     const chromium = playwright().chromium.executablePath();
-    const list = [[playwright().firefox.executablePath(), 1], ...['Playwright.exe', 'WebKitGPUProcess.exe', 'WebKitWebProcess.exe'].map((f) => [path.join(path.dirname(playwright().webkit.executablePath()), f), 1]), [`${process.env['ProgramFiles(x86)']}\\Microsoft\\Edge\\Application\\msedge.exe`, 1], [chromium, 1], // the full Chromium runs tests, its headless shell the captures
-     
+    const list = [[playwright().firefox.executablePath(), 1], ...['Playwright.exe', 'WebKitGPUProcess.exe', 'WebKitWebProcess.exe'].map((f) => [path.join(path.dirname(playwright().webkit.executablePath()), f), 1]), [chromium, 1], // the full Chromium runs tests, its headless shell the captures
       [chromium.replace(/chromium-(\d+)/, 'chromium_headless_shell-$1').replace('chrome-win64', 'chrome-headless-shell-win64').replace('chrome.exe', 'chrome-headless-shell.exe'), 2]];
     for (const [exe, n] of list) execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', '/v', exe, '/t', 'REG_SZ', '/d', `GpuPreference=${n};`, '/f']);
   }

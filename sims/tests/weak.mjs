@@ -1,4 +1,4 @@
-// node sims/tests/weak.mjs [soft|low] [url] [secs] : fps at every quality step, and where the automatic step-down lands. soft = software rendering, low = the integrated GPU, in Edge. Measured while the tour runs.
+// node sims/tests/weak.mjs [soft|low] [url] [secs] : fps at every quality step, and where the automatic step-down lands. soft = software rendering, low = the integrated GPU. Measured while the tour runs.
 import {pathToFileURL} from 'node:url'; import path from 'node:path';
 import {CHROMIUM, DIST, playwright} from '../../paths.mjs'; import {launch, localPage} from '../../gpu.mjs';
 const mode = process.argv[2] || 'soft';

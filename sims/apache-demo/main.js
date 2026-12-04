@@ -158,7 +158,7 @@ const sync = () => {
   document.querySelectorAll('button[data-tab]').forEach((b) => press(b, document.body.dataset.tab === b.dataset.tab));
   $('.modes').hidden = !sys;
   press($('#xray'), tog.xray); press($('#thermal'), tog.thermal); press($('#f-thermal'), tog.thermal);
-  press($('#fly'), flying); $('#fly').textContent = flying ? 'Back to study' : 'Fly'; $('#tour').hidden = !!flying && !AP.on; document.body.classList.toggle('fly', !!flying);
+  press($('#fly'), flying); $('#fly').textContent = flying ? 'Back to study' : 'Fly'; $('#tour').hidden = !!flying && !AP.on; document.body.classList.toggle('fly', !!flying); document.body.classList.toggle('eye', !!flying && !sys && view === 'pilot');
   document.body.classList.toggle('night', !!tog.thermal); room.at = -9;
   buildNotes();
 };
@@ -385,12 +385,14 @@ const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent
 // what the pilot sees projected in front of the eye: the numbers stay in the middle, the horizon, the nose and the flight path lie where they really are
 const ih = $('#ih'); const iv = st.camera.position.clone();
 const at3 = (x, y, z) => { const n = Math.hypot(x, y, z); return st.project(iv.set(x / n, y / n, z / n).multiplyScalar(900).add(st.camera.position)); };
-const eyeHud = (m, on) => {
-  ih.style.display = on ? '' : 'none'; if (!on) return; const q = pilot.s; const cx = size.w / 2; const F = measure(); const cy = F.t + (F.b - F.t) * 0.42; const gap = Math.min(160, (F.r - F.l) * 0.3); const g = st.camera.getWorldDirection(iv).clone(); const a = Math.atan2(g.z, g.x);
+const eyeHud = (m, on, shot) => {
+  ih.style.display = on ? '' : 'none'; if (!on) return; const q = pilot.s; const F = measure(); const wide = size.lay === 'wide'; const gap = Math.min(160, (F.r - F.l) * 0.36, size.h * 0.29); const cx = clamp(size.w * (0.5 + shot.sx), gap + 34, size.w - gap - 34);
+  // the numbers stand in the open sky, over the wipers and the canopy bar: 15.7 degrees above the middle of the view
+  const cy = Math.max(F.t + (wide ? 78 : 14), size.h * (0.5 + shot.sy) - (0.281 * size.h) / 2 / Math.tan((shot.eye.fov * Math.PI) / 360)); const g = st.camera.getWorldDirection(iv).clone(); const a = Math.atan2(g.z, g.x);
   const L = at3(Math.cos(a - 0.16), 0, Math.sin(a - 0.16)); const R = at3(Math.cos(a + 0.16), 0, Math.sin(a + 0.16)); $('#ih-hz').setAttribute('d', L && R ? `M${L}L${R}` : ''); // level, whatever the aircraft does
   const N = at3(-Math.cos(q.psi) * Math.cos(q.th), Math.sin(q.th), -Math.sin(q.psi) * Math.cos(q.th)); $('#ih-n').setAttribute('transform', N ? `translate(${N})` : 'translate(-99)');
   const v = Math.hypot(q.vn, q.ve, q.vh); const P = v > 2 ? at3(-q.vn, q.vh, -q.ve) : null; $('#ih-p').setAttribute('transform', P ? `translate(${P})` : 'translate(-99)');
-  const t = {a: [cx - gap, cy, `${n0(m.air / 0.514444)} kt`], h: [cx + gap, cy, `${n0(m.agl / 0.3048)} ft`], t: [cx - gap, cy - 90, `${n0(m.torque)}%`], d: [cx, cy - 90, `${String(n0(m.heading) % 360).padStart(3, '0')}°`]};
+  const t = {a: [cx - gap, cy, `${n0(m.air / 0.514444)} kt`], t: [cx - gap * 0.36, cy, `${n0(m.torque)}%`], d: [cx + gap * 0.3, cy, `${String(n0(m.heading) % 360).padStart(3, '0')}°`], h: [cx + gap, cy, `${n0(m.agl / 0.3048)} ft`]};
   for (const k in t) { const e = $(`#ih-${k}`); e.setAttribute('x', t[k][0]); e.setAttribute('y', t[k][1]); if (e.textContent !== t[k][2]) e.textContent = t[k][2]; }
 };
 const panels = (m) => {
@@ -467,7 +469,7 @@ const frame = (now) => {
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];
   const solo = sys && mode !== 'open' ? {sys, hide: mode === 'hide'} : null;
-  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, seat: !!shot.eye, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null, box: air ? pilot.box() : null}, shot); eyeHud(m, !!shot.eye);
+  st.frame({m, ph, open: val.open, explode, cut: 0, xray: val.xray, thermal: val.thermal, work, slew, seat: !!shot.eye, flight: air || fly, solo, fly: val.fly, wash: air ? pilot.wash() : null, box: air ? pilot.box() : null}, shot); eyeHud(m, !!shot.eye, shot);
   if (frames % TIERS[tier].every === 0 || frames < 3) panels(m);
   if (notes.length) drawNotes(m, ease((since - 1.0) / 0.5));
   cur.style.opacity = AP.on ? 1 : 0; cur.style.transform = `translate(${AP.pos[0]}px,${AP.pos[1]}px)`;

@@ -1,4 +1,4 @@
-// node sims/tools/guided.mjs out.json [minutes] [steps] : asks for one control at a time in a visible Edge window and records what each one reports.
+// node sims/tools/guided.mjs out.json [minutes] [steps] : asks for one control at a time in a visible browser window and records what each one reports.
 import fs from 'node:fs'; import http from 'node:http'; import {launch} from '../../gpu.mjs';
 const [out = 'out/guided.json', min = '9', only = ''] = process.argv.slice(2);
 const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(fs.readFileSync(new URL('./guided.html', import.meta.url))); }).listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r));

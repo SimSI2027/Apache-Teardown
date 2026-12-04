@@ -123,3 +123,4 @@ at 0.2 s. Fix collisions with numbers in the parameter block, never with the cam
 - The leak check draws with each material's own face culling and counts anything over 4 px (0 allowed); the page culls back faces, so a double-sided check hides flipped faces.
 - Never cite Army manuals; open sources only.
 - Privacy search terms live only in .privacy-terms (gitignored); never write them into any tracked file, log or commit message.
+- Tests use only Playwright's own browsers (Chromium, Firefox, WebKit), never an installed one such as Edge or Chrome: 0 entries for them in the Windows graphics settings.

@@ -44,7 +44,7 @@ const DEF = {
 };
 const baseOf = (key) => key.split('|')[0];
 // optics: colour, roughness, metalness
-const OPTIC = {lens: ['#101d4a', 0.06, 0.25], lens2: ['#1b1d16', 0.08, 0.2], mirror: ['#97908a', 0.14, 0.75]};
+const OPTIC = {lens: ['#565260', 0.05, 0.9], lens2: ['#3d372b', 0.06, 0.9], mirror: ['#b0a79d', 0.09, 1], lampW: ['#8d908a', 0.16, 0.1], lampR: ['#5a120d', 0.14, 0.1], lampG: ['#0e3d2a', 0.14, 0.1]};
 export const matClass = (key) => (baseOf(key) === 'glass' || OPTIC[baseOf(key)] ? 'glass' : DEF[baseOf(key)][3]);
 // how warm a material runs at full power in the thermal view
 const HEAT = {engine: 0.55, hot: 1.0, gearbox: 0.42, steel: 0.3, head: 0.12, tyre: 0.02};
@@ -88,14 +88,14 @@ function skinTexture(size, aniso = 16) {
     x.fillRect(px, py, (0.004 + R() * 0.012) * m, l);
   }
   // mottling a hand wide, and long faint rain streaks: the skin never has one flat tone
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 620; i++) {
     const px = R() * 4.8 * m; const py = R() * 2.4 * m; const r = (0.02 + R() * R() * 0.14) * m; const dark = R() < 0.62;
-    const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, dark ? `rgba(92,128,150,${0.12 + 0.3 * R()})` : `rgba(206,128,112,${0.1 + 0.22 * R()})`); g.addColorStop(1, dark ? 'rgba(92,128,150,0)' : 'rgba(206,128,112,0)');
+    const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, dark ? `rgba(112,128,146,${0.06 + 0.16 * R()})` : `rgba(192,128,116,${0.06 + 0.12 * R()})`); g.addColorStop(1, dark ? 'rgba(112,128,146,0)' : 'rgba(192,128,116,0)');
     x.fillStyle = g; x.save(); x.translate(px, py); x.scale(1, 0.5 + R()); x.translate(-px, -py); x.fillRect(px - r, py - r, 2 * r, 2 * r); x.restore();
   }
-  for (let i = 0; i < 1100; i++) {
+  for (let i = 0; i < 420; i++) {
     const px = R() * W; const l = (0.1 + R() * R() * 0.8) * m; const py = R() * H - l * 0.3; const v = R() < 0.65 ? '84,128,150' : '212,128,112';
-    const g = x.createLinearGradient(0, py, 0, py + l); g.addColorStop(0, `rgba(${v},0)`); g.addColorStop(0.15, `rgba(${v},${0.12 + 0.34 * R()})`); g.addColorStop(1, `rgba(${v},0)`);
+    const g = x.createLinearGradient(0, py, 0, py + l); g.addColorStop(0, `rgba(${v},0)`); g.addColorStop(0.15, `rgba(${v},${0.05 + 0.15 * R()})`); g.addColorStop(1, `rgba(${v},0)`);
     x.fillStyle = g; x.fillRect(px, py, (0.003 + R() * R() * 0.026) * m, l);
   }
   const line = (x0, y0, x1, y1) => {
@@ -220,13 +220,17 @@ const THERMAL = /* glsl */ `#include <opaque_fragment>
 // pulled apart, every piece also leaves its neighbours: aOut holds its way (geo.js)
 const apart = (v) => 'attribute vec4 aOut; uniform float uX;\n' + v.replace('#include <project_vertex>', 'transformed += aOut.xyz * uX;\n#include <project_vertex>');
 const loose = (m, key) => { m.onBeforeCompile = (sh) => {
+  // a pane keeps its reflections at full strength, however clear it is, and they hide what is behind it
+  if (key === 'glass') sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + 0.05 * vec3(sin(vViewPosition.x * 2.3 + vViewPosition.y), sin(vViewPosition.y * 2.9), 0.0));').replace('#include <opaque_fragment>', 'float rf = dot(totalSpecular, vec3(0.3, 0.6, 0.1)); gl_FragColor = vec4((outgoingLight - totalSpecular) * diffuseColor.a + totalSpecular, mix(diffuseColor.a, 1.0, clamp(rf * 0.8, 0.0, 0.85)));').replace('#include <premultiplied_alpha_fragment>', '');
   sh.uniforms.uX = U.uX; sh.vertexShader = apart(sh.vertexShader); if (key === 'depth') return;
   // glass is cold and grey in the thermal view
-  sh.uniforms.uThermal = U.uThermal; sh.fragmentShader = 'uniform float uThermal;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05 + 0.35 * dot(gl_FragColor.rgb, vec3(0.333))), uThermal);');
+  sh.uniforms.uThermal = U.uThermal; sh.fragmentShader = 'uniform float uThermal;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05 + 0.35 * dot(gl_FragColor.rgb, vec3(0.333))) * gl_FragColor.a, uThermal);');
 }; m.customProgramCacheKey = () => `apart-${key}`; return m; };
 /** The shadows follow the pieces. */
 export const depthMaterial = () => loose(new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking}), 'depth');
 const WORKTAGS = new Set(['input', 'engine2', 'gears', 'mast', 'tailshaft', 'finshaft']);
+/** What glass and optics see: set by stage.js, and again when the graphics come back. */
+export const sky = {tex: null};
 export function makeMaterials({texSize = 4096} = {}) {
   const screens = makeScreens();
   U.uSkin.value = skinTexture(texSize, texSize <= 1024 ? 1 : 16);
@@ -250,12 +254,12 @@ export function makeMaterials({texSize = 4096} = {}) {
         #endif
         #endif
         ${skin ? SKIN_MAP : lite ? '' : 'diffuseColor.rgb *= 0.9 + 0.2 * vn(vRest * 14.0);'}
-        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, uWork * 0.9);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, uWork * 0.97);`);
       if (skin && !lite) {
         f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (tx.b - 0.5) * 0.5, 0.46, 1.0);');
         f = f.replace('#include <normal_fragment_maps>', SKIN_BUMP);
       }
-      f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uAccent * uWork * 0.42;');
+      f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uAccent * uWork * 0.16; // enough to be seen in a dark bay, not enough to flatten the part');
       sh.fragmentShader = f.replace('#include <opaque_fragment>', THERMAL);
     };
     m.customProgramCacheKey = () => `apache-${skin ? 'skin' : 'plain'}${lite ? '-lite' : ''}${dis ? '-cut' : ''}${wipe ? '-wipe' : ''}${base === 'screen' ? '-screen' : ''}`;
@@ -267,10 +271,10 @@ export function makeMaterials({texSize = 4096} = {}) {
     if (m) return m;
     const base = baseOf(key);
     if (base === 'glass') {
-      m = new THREE.MeshPhysicalMaterial({color: '#141d24', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.34, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false});
+      m = new THREE.MeshPhysicalMaterial({color: '#22303c', roughness: 0.03, metalness: 0, ior: 1.6, transparent: true, premultipliedAlpha: true, opacity: 0.3, envMap: sky.tex, envMapIntensity: 0.62, depthWrite: false});
     } else if (OPTIC[base]) {
       const [c, r, me] = OPTIC[base];
-      m = new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: me, clearcoat: base === 'mirror' ? 0 : 1, clearcoatRoughness: 0.04, iridescence: base === 'lens' ? 0.7 : 0, iridescenceIOR: 1.7, envMapIntensity: 1.3});
+      m = new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: me, clearcoat: base === 'mirror' ? 0 : 1, clearcoatRoughness: 0.04, envMap: sky.tex, envMapIntensity: base === 'mirror' ? 0.95 : 0.8});
     } else {
       const [c, r, me, cls] = DEF[base];
       m = hook(new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: me, envMapIntensity: 0.75}), base, cls, key);
@@ -288,7 +292,7 @@ export function makeMaterials({texSize = 4096} = {}) {
     let l = lites.get(m); if (l) return l;
     const b = baseOf(m.name);
     if (b === 'glass') l = new THREE.MeshBasicMaterial({color: '#59615f', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false});
-    else if (OPTIC[b]) l = new THREE.MeshLambertMaterial({color: b === 'mirror' ? '#77736e' : '#101a3a', emissive: '#04060f'});
+    else if (OPTIC[b]) l = new THREE.MeshLambertMaterial({color: {mirror: '#77736e', lens: '#1a2140', lens2: '#1b1d16'}[b] || OPTIC[b][0], emissive: '#04060f'});
     else { l = hook(new THREE.MeshLambertMaterial({color: m.color, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity}), b, DEF[b][3], m.name, m); }
     if (b === 'glass' || OPTIC[b]) loose(l, b === 'glass' ? 'glass-lite' : 'optic-lite');
     l.name = m.name; lites.set(m, l); return l;
@@ -296,6 +300,7 @@ export function makeMaterials({texSize = 4096} = {}) {
   return {
     get, lite, screens,
     all: () => [...cache.values()],
+    sky(tex) { sky.tex = tex; for (const m of cache.values()) if (m.envMap) m.envMap = tex; },
     /** Set a uniform on every material of a group tag. */
     set(tag, u, v) {
       const g = (groups[tag] ??= [...cache.entries()].filter(([k]) => k.split('|')[1] === tag).map(([, m]) => m));

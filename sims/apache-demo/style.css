@@ -193,3 +193,5 @@ body[data-lay=tall].fly .frun{left:12px;right:12px;width:auto;top:140px;grid-tem
 @media (min-width:700px){body[data-lay=tall].fly[data-tab=stick] .fctl{grid-template-columns:72px minmax(0,300px) 1fr 190px}body[data-lay=tall] .sticks{grid-column:4}body[data-lay=tall] :is(.pad,.ped){width:190px}body[data-lay=tall] .lever{width:72px}}
 
 @media (prefers-reduced-motion:reduce){#ui,#veil,#load,#load .bar i{transition:none}}
+/* from the seat the cockpit shows these itself: the panels make room for it */
+body[data-lay=wide].eye :is(.draw,.fdata .ihud){display:none}

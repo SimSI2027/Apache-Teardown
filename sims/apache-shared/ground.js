@@ -51,13 +51,16 @@ export const LAND = `uniform sampler2D uTex; uniform vec4 uWash, uDisc; uniform 
 
 /** Everything that stands on the field. Sizes are real: a person, a truck, cones, posts, trees, a hangar. */
 function scenery(sun) {
-  const pos = []; const nor = []; const col = []; const M = new THREE.Matrix4(); const C = new THREE.Color(); const r = rand(17);
-  const add = (geo, x, y, z, c, yaw = 0, sx = 1, sy = 1, sz = 1) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(sx, sy, sz)); g.applyMatrix4(M); C.set(c); const p = g.attributes.position.array; for (const v of p) pos.push(v); for (const v of g.attributes.normal.array) nor.push(v); for (let i = 0; i < p.length; i += 3) col.push(C.r, C.g, C.b); };
+  const pos = []; const nor = []; const col = []; const M = new THREE.Matrix4(); const C = new THREE.Color(); const r = rand(17); let leaf = 1;
+  const add = (geo, x, y, z, c, yaw = 0, sx = 1, sy = 1, sz = 1) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(sx, sy, sz)); g.applyMatrix4(M); C.set(c); const p = g.attributes.position.array; for (const v of p) pos.push(v); for (const v of g.attributes.normal.array) nor.push(v); for (let i = 0; i < p.length; i += 3) col.push(C.r, C.g, C.b, leaf); };
   const B = new THREE.BoxGeometry(1, 1, 1); const CY = new THREE.CylinderGeometry(0.5, 0.5, 1, 8); const CO = new THREE.ConeGeometry(0.5, 1, 8); const IC = new THREE.IcosahedronGeometry(0.5, 1);
   const BLOB = [0, 1, 2].map(() => { const g = new THREE.IcosahedronGeometry(0.5, 1); const p = g.attributes.position; const seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(); const q = (seen[k] ??= 0.78 + r() * 0.42); const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)); g.attributes.normal.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l); p.setXYZ(i, p.getX(i) * q, p.getY(i) * q, p.getZ(i) * q); } return g; }); // a rough crown
   const box = (x, y, z, w, h, d, c, yaw) => add(B, x, y + h / 2, z, c, yaw, w, h, d);
   for (const a of [-1, 1]) for (const b of [-1, 1]) for (const [i, j] of [[0, 0], [5.5, 0], [0, 5.5]]) { const x = a * (16.2 - i); const z = b * (16.2 - j); box(x, 0, z, 0.36, 0.04, 0.36, '#33373a'); add(CO, x, 0.4, z, '#d9571f', 0, 0.3, 0.72, 0.3); add(CY, x, 0.36, z, '#f0f0ec', 0, 0.19, 0.12, 0.19); }
-  const person = (x, z, yaw, vest) => { const s = Math.sin(yaw); const c = Math.cos(yaw); for (const k of [-0.1, 0.1]) box(x + k * s, 0, z + k * c, 0.16, 0.84, 0.16, '#4a4f4a', yaw); box(x, 0.84, z, 0.26, 0.62, 0.42, vest, yaw); for (const k of [-0.27, 0.27]) box(x + k * s, 0.8, z + k * c, 0.12, 0.62, 0.12, '#5d6159', yaw); add(IC, x, 1.63, z, '#3c4440', 0, 0.25, 0.3, 0.25); };
+  // a person, 1.76 m: boots, legs, a vest over the shoulders, arms, a head with a helmet
+  const person = (x, z, yaw, vest) => { const s = Math.sin(yaw); const c = Math.cos(yaw); const at = (f, k) => [x + f * c + k * s, z - f * s + k * c]; const part = (g, f, y, k, col, w, h, d) => { const [a, q] = at(f, k); add(g, a, y, q, col, yaw, w, h, d); };
+    for (const k of [-0.1, 0.1]) { part(CY, 0, 0.47, k, '#5a5f55', 0.17, 0.86, 0.18); part(B, -0.05, 0.05, k, '#2e302d', 0.28, 0.1, 0.11); part(CY, -0.02, 1.12, k * 2.7, '#5a5f55', 0.11, 0.62, 0.12); part(IC, -0.03, 0.79, k * 2.7, '#a98b74', 0.1, 0.13, 0.09); }
+    part(CY, 0, 1.14, 0, vest, 0.27, 0.6, 0.43); part(IC, 0, 1.42, 0, vest, 0.28, 0.2, 0.5); part(IC, -0.01, 1.6, 0, '#a98b74', 0.2, 0.25, 0.18); part(IC, 0.01, 1.66, 0, '#4b524a', 0.26, 0.22, 0.24); };
   person(-15, 12.6, 0.4, '#d8d24a'); person(-16.2, -11.4, -0.5, '#d8d24a'); person(-33, 21.5, 1.2, '#7c8076');
   // a fuel truck, 7.8 m long
   { const x = -37; const z = 24; const c = '#8a8f80'; box(x + 1.1, 0.95, z, 5.4, 0.2, 2.3, '#4a4d48'); add(CY, x + 1.1, 2.05, z, c, 0, 2.1, 1, 2.1); add(new THREE.CylinderGeometry(1.1, 1.1, 5.2, 12).rotateZ(Math.PI / 2), x + 1.2, 2.2, z, c); box(x - 2.9, 0.75, z, 1.9, 2.0, 2.35, '#7c8174'); box(x - 3.6, 1.75, z, 0.6, 0.8, 2.1, '#37403f'); for (const w of [-2.7, 1.2, 2.9]) for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.52, 0.52, 0.36, 12).rotateX(Math.PI / 2), x + w, 0.52, z + s, '#2f3230'); }
@@ -66,26 +69,38 @@ function scenery(sun) {
   for (let x = -30; x > -880; x -= 20) for (const s of [-1, 1]) { box(x, 0, s * 7, 0.16, 0.34, 0.16, '#e9e7df'); if (x % 100 === -10 || x % 100 === -90) box(x - (x % 100 === -10 ? 90 : 10), 0, s * 9, 0.14, 1.5, 1.3, '#d9571f'); }
   for (let x = -420; x <= 220; x += 8) for (const z of [104, -104]) box(x, 0, z, 0.12, 1.7, 0.12, '#6c716a'); for (const z of [104, -104]) for (const y of [0.6, 1.1, 1.6]) box(-100, y, z, 640, 0.035, 0.035, '#82877f');
   // trees: 5 to 13 m, in rows along the fields and in clumps
-  const tree = (x, z) => { if (Math.abs(z) < 30 && x < 40 && x > -930) return; const h = 5 + r() * 8; const w = h * (0.5 + r() * 0.3); const c = ['#858a76', '#8c8f7c', '#7a8070', '#949584'][Math.floor(r() * 4)]; add(CY, x, h * 0.1, z, '#6b655a', 0, h * 0.06, h * 0.2, h * 0.06); for (let k = 0; k < 3; k++) { const a = k * 2.1 + r() * 2; add(BLOB[k], x + Math.cos(a) * w * 0.24, h * (0.4 + 0.15 * k), z + Math.sin(a) * w * 0.24, c, r() * 6, w * (0.95 - 0.17 * k), h * 0.6, w * (0.9 - 0.15 * k)); } };
+  // a crown is a heap of leaf clumps, dark and full at the bottom, on a short trunk. Colour alpha 0 marks leaves: the shader breaks them up
+  const tree = (x, z, n = 4) => { if (Math.abs(z) < 30 && x < 40 && x > -930) return; const h = 5 + r() * 8; const w = h * (0.5 + r() * 0.32); const c = ['#6f765c', '#7b8066', '#666f58', '#868468'][Math.floor(r() * 4)]; add(CY, x, h * 0.12, z, '#5d564b', 0, h * 0.034, h * 0.26, h * 0.034);
+    const t0 = r() * 6; leaf = 0; for (let k = 0; k < n; k++) { const a = t0 + k * 2.4; const u = k / (n - 1); const q = w * 0.27 * (1 - u * 0.8); const d = w * (0.66 - 0.2 * u) * (0.85 + r() * 0.3); add(BLOB[k % 3], x + Math.cos(a) * q, h * (0.36 + 0.44 * u), z + Math.sin(a) * q, c, r() * 6, d, h * (0.44 - 0.08 * u), d); } leaf = 1; };
   for (let i = 0; i < 120; i++) { const s = i % 2 ? 1 : -1; tree(-700 + i * 8 + r() * 5, s * (128 + r() * 9)); }
-  for (let i = 0; i < 34; i++) { const a = r() * 6.283; const d = 190 + r() * 800; const x = Math.cos(a) * d; const z = Math.sin(a) * d; if (Math.abs(z) < 60) continue; for (let k = 0; k < 6; k++) tree(x + (r() - 0.5) * 44, z + (r() - 0.5) * 44); }
-  const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
+  for (let i = 0; i < 34; i++) { const a = r() * 6.283; const d = 190 + r() * 800; const x = Math.cos(a) * d; const z = Math.sin(a) * d; if (Math.abs(z) < 60) continue; for (let k = 0; k < 6; k++) tree(x + (r() - 0.5) * 44, z + (r() - 0.5) * 44, 3); }
+  const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
   void sun; return g;
 }
 
-export function makeGround({paper, sun}) {
-  const U = {uBg: {value: paper.clone()}, uFly: {value: 0}, uUp: {value: 0}, uTh: {value: 0}, uC: {value: new THREE.Vector2()}};
+export function makeGround({paper, sun, tex}) {
+  const U = {uBg: {value: paper.clone()}, uFly: {value: 0}, uUp: {value: 0}, uTh: {value: 0}, uC: {value: new THREE.Vector2()}, uTex: {value: tex}};
   const FOG = 'float fog(float r){ return smoothstep(110.0 + uUp * 3.0, 1050.0 + uUp * 4.0, r); }';
-  const head = 'attribute vec3 color; varying vec3 c; varying float r; uniform vec2 uC; uniform float uFly, uUp, uTh; uniform vec3 uBg;';
+  const head = 'attribute vec4 color; varying vec3 c; varying float r; uniform vec2 uC; uniform float uFly, uUp, uTh; uniform vec3 uBg;';
   const geo = scenery();
   const S = `vec3(${sun.toArray().map((x) => x.toFixed(4)).join()})`;
   const solid = new THREE.Mesh(geo, new THREE.ShaderMaterial({toneMapped: false, uniforms: U,
-    vertexShader: `${head} void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelMatrix) * normal); c = color * (0.6 + 0.55 * max(0.0, dot(n, ${S})) + 0.1 * n.y); r = length(p.xz - uC); gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `varying vec3 c; varying float r; uniform vec3 uBg; uniform float uFly, uUp, uTh; ${FOG} void main(){ gl_FragColor = vec4(mix(uBg, mix(c, uBg + dot(c, vec3(0.04)), uTh), (1.0 - fog(r)) * uFly), 1.0); }`}));
+    vertexShader: `${head} varying vec4 lf; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelMatrix) * normal); c = color.rgb * (0.6 + 0.55 * max(0.0, dot(n, ${S})) + 0.1 * n.y); lf = vec4(p.xyz, 0.0); if (color.a < 0.5) { c = color.rgb * (0.5 + 0.62 * max(0.0, dot(n, ${S})) + 0.3 * n.y); lf.w = 1.0 + dot(n, normalize(cameraPosition - p.xyz)); } r = length(p.xz - uC); gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `varying vec3 c; varying float r; varying vec4 lf; uniform vec3 uBg; uniform float uFly, uUp, uTh; uniform sampler2D uTex; ${FOG} void main(){ vec3 c0 = c;
+      if (lf.w > 0.0) { vec2 q = vec2(lf.x + lf.y * 0.6, lf.z - lf.y * 0.8); float n = texture2D(uTex, q / 9.0).b * 0.6 + texture2D(uTex, q / 3.1).r * 0.4; if (lf.w - 1.0 < (n - 0.28) * 0.9 * (1.0 - smoothstep(120.0, 420.0, r))) discard; c0 *= 0.62 + 0.76 * n; }
+      gl_FragColor = vec4(mix(uBg, mix(c0, uBg + dot(c0, vec3(0.04)), uTh), (1.0 - fog(r)) * uFly), 1.0); }`}));
   // shadows: the same shapes pressed flat along the sun's rays. "Darker wins" blending, so overlaps do not add up
   const flat = new THREE.Mesh(geo, new THREE.ShaderMaterial({toneMapped: false, uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide,
     vertexShader: `${head} void main(){ vec4 p = modelMatrix * vec4(position, 1.0); p.xz -= ${S}.xz / ${S}.y * p.y; p.y = 0.015; r = length(p.xz - uC); c = vec3(0.0); gl_Position = projectionMatrix * viewMatrix * p; }`,
     fragmentShader: `varying float r; uniform vec3 uBg; uniform float uFly, uUp, uTh; ${FOG} void main(){ gl_FragColor = vec4(mix(vec3(1.0), ${hex('#86897a')}, (1.0 - fog(r)) * uFly * (1.0 - uTh)), 1.0); }`}));
+  // the sky: pale blue overhead, soft cloud, and at the horizon exactly the haze the land fades into
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 10, 0, 6.2832, 0, 1.62), new THREE.ShaderMaterial({toneMapped: false, uniforms: U, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0); gl_Position = p; }',
+    fragmentShader: `varying vec3 d; uniform vec3 uBg; uniform float uFly, uTh; uniform sampler2D uTex; void main(){ vec3 v = normalize(d); float h = max(v.y, 0.0);
+      vec2 q = v.xz / (h + 0.16); float n = texture2D(uTex, q * 0.085).g * 0.62 + texture2D(uTex, q * 0.23 + 0.3).g * 0.26 + texture2D(uTex, q * 0.6).b * 0.12;
+      vec3 s = mix(uBg, ${hex('#a9bccb')}, smoothstep(0.0, 0.55, h)); s = mix(s, ${hex('#f4f5f4')}, smoothstep(0.46, 0.74, n) * smoothstep(0.015, 0.22, h) * 0.85);
+      gl_FragColor = vec4(mix(uBg, s, uFly * (1.0 - uTh)), 1.0); }`}));
+  sky.frustumCulled = false; sky.renderOrder = 5;
   // the windsock shows the wind the flight model flies in
   const sock = new THREE.Group(); { const g = new THREE.CylinderGeometry(0.16, 0.42, 3.2, 10, 5, true).rotateZ(Math.PI / 2).translate(1.7, 0, 0); const c = []; const a = new THREE.Color('#d9571f'); const b = new THREE.Color('#f2f1ec'); const n = g.attributes.position.count; for (let i = 0; i < n; i++) { const q = Math.floor(((g.attributes.position.array[i * 3] - 0.1) / 3.2) * 4.99) % 2 ? b : a; c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, solid.material.clone()); m.material.uniforms = U; m.material.side = THREE.DoubleSide; sock.add(m); sock.position.set(-19, 6, 19.5); }
   const mast = new THREE.Mesh((() => { const g = new THREE.CylinderGeometry(0.05, 0.07, 6.2, 8); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(0.75), 3)); return g; })(), solid.material); mast.position.set(-19, 3.1, 19.5);
@@ -101,9 +116,9 @@ export function makeGround({paper, sun}) {
         vec4 p = viewMatrix * vec4(q.x, y, q.y, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = min(220.0, mix(0.7, 3.4, o) * (0.6 + 0.8 * fract(seed.w * 7.0)) * uPx / max(1.0, -p.z)); if (a < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
     fragmentShader: `varying float a; uniform float uTh; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(mix(${hex('#dccfb2')}, vec3(0.05), uTh), a * (1.0 - d) * (1.0 - d)); }`}));
   dust.frustumCulled = false; dust.renderOrder = 7; solid.frustumCulled = flat.frustumCulled = false; flat.renderOrder = -1;
-  const root = new THREE.Group(); root.add(solid, flat, sock, mast, dust); let dustOn = true; let most = N;
+  const root = new THREE.Group(); root.add(sky, solid, flat, sock, mast, dust); let dustOn = true; let most = N;
   return {
-    root, dust, U, hide: [solid, flat, sock, mast, dust],
+    root, dust, U, hide: [sky, solid, flat, sock, mast, dust],
     /** Weak GPUs get fewer grains, then none. */
     quality(n) { most = Math.round(N * n); dustOn = n > 0; dg.setDrawRange(0, most); },
     get dustOn() { return dustOn; },

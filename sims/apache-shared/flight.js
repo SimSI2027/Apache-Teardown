@@ -154,7 +154,7 @@ function assist(s, c, dt, air) {
     const e = a.alt === null ? 0 : a.alt - s.h; a.hi = a.alt === null ? 0 : clamp((a.hi ?? 0) + 1.2 * e * dt, -F.trim, F.trim);
     coll = c.lever + (s.ground ? 0 : clamp(5 * e + a.hi - (a.alt === null ? 1.5 : 6) * s.vh, -F.trim, F.trim)); a.ic = coll;
   } else if (s.ground) {
-    a.alt = null; coll += (c.climb > 0.05 ? 16 * c.climb * (s.light > 0.3 ? 1 : 0.45) : -22) * dt;
+    a.alt = null; coll += (c.climb > 0.05 ? c.climb * (s.light > 0.3 ? 26 : 7.2) : -22) * dt;
   } else {
     // without engines the lever holds the rotor at 100%; near the ground it spends that energy to soften the touchdown
     if (dead) {

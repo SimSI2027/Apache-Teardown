@@ -15,19 +15,19 @@ Grade every line yes / partial / no against the pictures in `ref/`, never from m
 11. **Colour means something.** Bay primer, turquoise gearboxes, yellow wiring, bare-metal engines. Orange #ff5a1f only on the part that is working now, clearly more saturated than the yellow wiring. Never orange on internals at rest.
 12. **Density.** Internals visible in at least 0.18 of the aircraft's bounding box (the cutaway drawing: 0.23) and at least 0.59 of its silhouette (the drawing: 0.74), blades and stores left out, measured from the drawing's viewpoint. At 900 px wide it reads as dense as the drawing.
 
-## Last grading, 2026-12-03 (`review/roundp6`)
+## Last grading, 2026-12-04 (final check of v2.0, against the photos and the cutaway)
 
 | Line | Grade | Against the pictures |
 |---|---|---|
 | 1 View | yes | |
 | 2 Proportions | yes | worst 2.7%, side outline 0.914, front 0.909 |
-| 3 Nose | yes | was the weakest part: drum with two windows, pilot's sensor box above |
-| 4 Canopy | yes | 7 flat panes, seats visible |
+| 3 Nose | yes | lenses reflect a sky now, they were flat discs; the nose bay has a real floor |
+| 4 Canopy | yes | clear panes with a sky in them, seats visible; they were milky or flat grey |
 | 5 Engines | yes | |
-| 6 Rotor head | yes | |
+| 6 Rotor head | yes | the radar's turntable has a floor |
 | 7 Tail rotor | yes | |
-| 8 Skin | yes | saturation 0.11 to 0.13, like the photos |
-| 9 Openings | yes | the port sensor drum now opens too |
+| 8 Skin | yes | saturation 0.11, less streaking |
+| 9 Openings | yes | no bare primer shows on the closed aircraft any more |
 | 10 Mechanism | yes | |
-| 11 Colour | yes | |
-| 12 Density | yes | 0.198 of the box (needs 0.18), 0.758 of the silhouette (needs 0.59). The stricter target of 0.21 is still missed: the silhouette fills only 0.26 of its box |
+| 11 Colour | yes | the working part keeps its shading, it was a flat orange patch |
+| 12 Density | yes | 0.198 of the box (needs 0.18), 0.760 of the silhouette (needs 0.59) |

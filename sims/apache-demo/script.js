@@ -13,7 +13,7 @@ export const VIEWS = {
 export const TALL = {...VIEWS.hero, az: 22};
 export const SYS = {
   head: {
-    name: 'Rotor head and radar', scale: 20, work: ['mast'], cam: {t: [4.96, 3.95, 0], az: 52, el: 22, d: 7.6, fov: 34, push: 0.1},
+    name: 'Rotor head and radar', scale: 20, work: ['mast'], cam: {t: [4.96, 4.22, 0], az: 52, el: 22, d: 8.1, fov: 34, push: 0.1},
     notes: [['radar', [4.84, 4.65, 0.35], 'Longbow radar', () => 'fixed mast, 0 rpm'], ['hubTop', [4.96, 3.7, 0.1], 'Rotor hub', (m) => `${n0(m.rotor)} rpm`], ['swashFixed', [5.1, 3.16, 0.36], 'Swashplate', (m) => `collective ${n0(m.coll)}%`]],
   },
   engines: {

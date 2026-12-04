@@ -1,4 +1,4 @@
-// node sims/tools/probe.mjs out.json [minutes] : opens the live input probe in a visible Edge window and records every device until Done, a closed window or the time limit.
+// node sims/tools/probe.mjs out.json [minutes] : opens the live input probe in a visible browser window and records every device until Done, a closed window or the time limit.
 import fs from 'node:fs'; import {launch} from '../../gpu.mjs';
 const [out = 'out/probe.json', min = '10'] = process.argv.slice(2); const U = 'https://simsi2027.github.io/Apache-Teardown/probe.html';
 const b = await launch('test', {headless: false, args: ['--start-maximized']}); const ctx = await b.newContext({viewport: null}); const p = await ctx.newPage();

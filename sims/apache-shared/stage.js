@@ -9,8 +9,22 @@ import {warmUp} from '../kit/warm.js';
 import {buildAircraft} from './aircraft.js';
 import {GEO} from './geo.js';
 import {LAND, landTexture, makeGround} from './ground.js';
+import {rng} from '../kit/util.js';
+import {sky} from './materials.js';
 
 const V3 = THREE.Vector3;
+/** The sky that glass and optics reflect: blue overhead, broken cloud, a dark line of trees, ground. Only ever seen in a reflection. */
+function skyTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); const R = rng(7); const H = 256;
+  const g = x.createLinearGradient(0, 0, 0, H); for (const [k, v] of [[0, '#4a6484'], [0.45, '#7d97b0'], [0.8, '#b9c6cf'], [1, '#dde1e0']]) g.addColorStop(k, v); x.fillStyle = g; x.fillRect(0, 0, 1024, H);
+  for (let i = 0; i < 34; i++) { // a cloud: many soft puffs on a flat base
+    const cx = R() * 1024; const cy = H * (0.12 + 0.76 * Math.sqrt(R())); const w = (26 + R() * 90) * (0.5 + 0.7 * (1 - cy / H)); const h = w * 0.24;
+    for (let k = 0; k < 26; k++) { const a = cx + (R() + R() - 1) * w; const b = cy - R() * R() * h * 1.7; const r = h * (0.35 + R() * 0.6); for (const o of [-1024, 0, 1024]) { const q = x.createRadialGradient(a + o, b, 0, a + o, b, r); q.addColorStop(0, `rgba(250,250,247,${0.16 + 0.22 * R()})`); q.addColorStop(1, 'rgba(250,250,247,0)'); x.fillStyle = q; x.fillRect(a + o - r, b - r, 2 * r, 2 * r); } }
+  }
+  const f = x.createLinearGradient(0, H, 0, 512); f.addColorStop(0, '#8e8d84'); f.addColorStop(0.3, '#6c6b63'); f.addColorStop(1, '#4b4a45'); x.fillStyle = f; x.fillRect(0, H, 1024, 256);
+  x.fillStyle = '#4c5347'; for (let i = 0; i < 1024; i += 3) { const h = 4 + 5 * Math.sin(i * 0.021) ** 2 + R() * 4; x.fillRect(i, H - h, 3, h + 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export const PAPER = new THREE.Color('#f1f2f0');
 const NIGHT = new THREE.Color('#0b0d0e');
 
@@ -45,6 +59,7 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   composer.addPass(before); composer.addPass(gtao); composer.addPass(after);
   composer.addPass(new OutputPass());
 
+  let craft = null; const SUN = new V3(-0.42, 0.8, 0.5).normalize();
   // the reflections live on the graphics chip only: when the browser drops and restores it, they are drawn again
   const makeEnv = () => {
     const env = new THREE.Scene();
@@ -55,10 +70,12 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(env, 0.02).texture;
     scene.environmentIntensity = 0.62;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), new THREE.MeshBasicMaterial({map: skyTexture(), side: THREE.BackSide, toneMapped: false})); const out = new THREE.Scene(); out.add(dome);
+    const sunny = new THREE.Mesh(new THREE.CircleGeometry(3.4, 24), new THREE.MeshBasicMaterial({color: new THREE.Color(9, 8.6, 8), toneMapped: false})); sunny.position.copy(SUN).multiplyScalar(50); sunny.lookAt(0, 0, 0); out.add(sunny);
+    const tex = pm.fromScene(out, 0, 0.1, 100, {size: low ? 128 : 512}).texture; if (craft) craft.mats.sky(tex); else sky.tex = tex;
     pm.dispose();
   };
   makeEnv(); canvas.addEventListener('webglcontextrestored', makeEnv);
-  const SUN = new V3(-0.42, 0.8, 0.5).normalize();
   const sun = new THREE.DirectionalLight('#fffaf4', 3.0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
@@ -94,14 +111,36 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({color: '#2b2f31', opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8}));
+  // the studio's shadow is soft, like one under a big lamp: crisp where something touches the floor, wider the higher the part is that throws it
+  const uSoft = {value: new THREE.Vector3(1, 0, 0)}; // x: shadow map share of a metre, y: depth share of a metre, z: softness in metres, 0 for the plain crisp shadow
+  shade.material.onBeforeCompile = (sh) => {
+    sh.uniforms.uSoft = uSoft;
+    sh.fragmentShader = 'uniform vec3 uSoft;\n' + sh.fragmentShader.replace('void main() {', /* glsl */ `
+      #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+      float softMask() {
+        vec3 c = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; c.z += directionalLightShadows[0].shadowBias;
+        if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+        float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2; float w = uSoft.z * uSoft.x; float any = 0.0, high = 0.0;
+        for (int i = 0; i < 6; i++) { vec2 q = c.xy + vogelDiskSample(i, 6, phi) * w; any += 1.0 - texture(directionalShadowMap[0], vec3(q, c.z)); }
+        if (any < 0.01) return 1.0; if (any > 5.99) return 1.0 - directionalLightShadows[0].shadowIntensity; // all lit, or all dark: most of the floor
+        for (int i = 0; i < 3; i++) high += 1.0 - texture(directionalShadowMap[0], vec3(c.xy + vogelDiskSample(i, 3, phi) * w * 0.8, c.z - 1.1 * uSoft.y)); high *= 2.0;
+        float r = w * mix(0.12, 1.0, clamp(high / any, 0.0, 1.0)); float s = 0.0;
+        for (int i = 0; i < 9; i++) s += texture(directionalShadowMap[0], vec3(c.xy + vogelDiskSample(i, 9, phi) * r, c.z));
+        return mix(1.0, s / 9.0, directionalLightShadows[0].shadowIntensity);
+      }
+      #else
+      float softMask() { return getShadowMask(); }
+      #endif
+      void main() {`).replace('getShadowMask() );', '(uSoft.z > 0.0 ? softMask() : getShadowMask()) );').replace('( 1.0 - getShadowMask() )', '( 1.0 - (uSoft.z > 0.0 ? softMask() : getShadowMask()) )');
+  };
   shade.rotation.x = -Math.PI / 2;
   shade.receiveShadow = true;
   scene.add(shade);
 
   // the 3 m hover box, seen through the aircraft
   const cube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3, 3, 3)), new THREE.LineBasicMaterial({color: '#1b1e1f', depthTest: false, transparent: true, toneMapped: false})); cube.visible = false; cube.renderOrder = 20; scene.add(cube);
-  const ground = makeGround({paper: PAPER, sun: SUN}); scene.add(ground.root);
-  const craft = buildAircraft({texSize});
+  const ground = makeGround({paper: PAPER, sun: SUN, tex: floorMat.uniforms.uTex.value}); scene.add(ground.root);
+  craft = buildAircraft({texSize});
   scene.add(craft.root);
 
   const size = {w: 1600, h: 900};
@@ -150,7 +189,10 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     floorMat.uniforms.uFly.value = fly; floorMat.uniforms.uUp.value = fly ? f.y : 0; floor.scale.setScalar(fly ? 13 : 1); floorMat.uniforms.uC.value.set(fly ? f.x : 0, fly ? f.z : 0); floor.position.set(fly ? f.x : 0, 0, fly ? f.z : 0);
     // the shadow lands along the sun's rays, so the light looks at the aircraft itself and the catcher slides under it
     shade.position.set(fly ? f.x - (f.y * SUN.x) / SUN.y : 0, 0, fly ? f.z - (f.y * SUN.z) / SUN.y : 0);
+    // in the studio the catcher is only as big as the light's own picture of the floor: the rest of the screen then costs nothing
+    if (!fly) { const ty = Math.min(f.y, 6) * 0.5 + 1; shade.position.set(f.x + 1 - (ty * SUN.x) / SUN.y, 0, f.z - (ty * SUN.z) / SUN.y); } shade.scale.setScalar(fly ? 1 : (ext * 1.5) / 30 / Math.min(1, SUN.y * 1.2));
     sun.shadow.radius = fly ? 1 : 2.4; // a crisp shadow shows the height
+    uSoft.value.set(1 / (2 * ext), 1 / (s.far - s.near), soft && fly < 0.5 ? 0.34 : 0);
     const wash = view.wash || {k: 0, t: 0}; const fu = floorMat.uniforms; const disc = view.m.disc; const hy = f.y + 3.8;
     fu.uTh.value = th; fu.uWash.value.set(f.x, f.z, wash.k * fly, 0); fu.uTime.value = wash.t;
     // where the rotor disc's shadow falls: it is turned by the heading, like the blades
@@ -163,10 +205,11 @@ export function createStage({canvas, texSize = 4096, samples = 4, low = false}) 
     renderer.shadowMap.needsUpdate = tick++ % shadowEvery === 0;
     composer.render();
   };
-  let ao = true; let isLite = false; let glassOff = false;
+  let soft = true; let ao = true; let isLite = false; let glassOff = false;
   const pv = new V3();
   const project = (p) => { pv.copy(p).project(camera); return pv.z > 1 ? null : [(pv.x * 0.5 + 0.5) * size.w, (-pv.y * 0.5 + 0.5) * size.h]; };
   const setQuality = ({samples: n, ao: a, shadow, every: se, lite, detail, shadeDetail, dust}) => {
+    if (shadow !== undefined) soft = shadow >= 2048;
     if (dust !== undefined) ground.quality(dust);
     if (shadeDetail !== undefined) craft.setShadowDetail(shadeDetail);
     if (se !== undefined) shadowEvery = se;

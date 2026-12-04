@@ -33,6 +33,7 @@ window.LAB = {
       m.visible = !skip.includes(c) && !hide.some((h) => m.parent.name.startsWith(h));
       m.material = mode === 'id' && c === 'in' ? flat.in : flat.out;
       if (mode === 'mesh') { const nd = st.craft.nodes.find((n) => n.g === m.parent); const foc = nd && nd.name === focus; m.material = new THREE.MeshBasicMaterial({color: foc ? new THREE.Color().setRGB(((nd.g.children.indexOf(m) + 1) * 10) / 255, 200 / 255, c === 'in' ? 1 : 0, THREE.SRGBColorSpace) : new THREE.Color().setRGB(0.5, 0.5, 0.5, THREE.SRGBColorSpace), side: m.userData.solid.side}); }
+      if (mode === 'bay') { const bay = /^(bay|rib|rim)(||$)/.test(m.userData.key); m.material = new THREE.MeshBasicMaterial({color: bay ? '#ff0000' : '#0000ff', side: m.userData.solid.side}); }
       if (mode === 'part') { const i = st.craft.nodes.findIndex((n) => n.g === m.parent) + 1; m.material = new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB((i >> 4) / 16 + 0.03, (i & 15) / 16 + 0.03, c === 'in' ? 1 : 0, THREE.SRGBColorSpace), side: m.userData.solid.side}); }
     }
     const tm = st.renderer.toneMapping;
@@ -58,7 +59,7 @@ window.LAB = {
       tele.fov = (2 * Math.atan(innerHeight / 2 / q.F) * 180) / Math.PI; tele.aspect = innerWidth / innerHeight; tele.updateProjectionMatrix();
       const t = new THREE.Vector3(0, q.cy, q.cz); tele.position.copy(t).addScaledVector(f, -q.D); tele.lookAt(t); tele.rotateZ(q.roll); tele.updateMatrixWorld();
       c = tele;
-    } else if (mode === 'part' || mode === 'mesh') { const k = st.craft.meshes.map((m) => [m.material, m.visible]); st.frame(v, cam); st.craft.meshes.forEach((m, i) => { [m.material, m.visible] = k[i]; }); } else { st.frame(v, cam); for (const m of st.craft.meshes) { const k = m.userData.cls; m.material = mode === 'id' && k === 'in' ? flat.in : flat.out; } }
+    } else if (['part', 'mesh', 'bay'].includes(mode)) { const k = st.craft.meshes.map((m) => [m.material, m.visible]); st.frame(v, cam); st.craft.meshes.forEach((m, i) => { [m.material, m.visible] = k[i]; }); } else { st.frame(v, cam); for (const m of st.craft.meshes) { const k = m.userData.cls; m.material = mode === 'id' && k === 'in' ? flat.in : flat.out; } }
     st.renderer.setRenderTarget(null);
     st.renderer.render(st.scene, c);
     for (const [m, [a, b]] of keep) { m.material = a; m.visible = b; }

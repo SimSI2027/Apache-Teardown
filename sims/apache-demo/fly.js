@@ -17,8 +17,8 @@ export const PILOT = {...CHASE, eye: [3.3, 2.62, 0], label: 'Pilot'};
 
 export const HUD = `<div class="fdata"><dl>
   <div><dt>Rotor</dt><dd id="f-nr"></dd></div><div><dt>Torque</dt><dd id="f-tq"></dd><i class="meter"><i id="f-mtq"></i></i></div><div class="pw"><dt>Power</dt><dd id="f-pw"></dd></div>
-  <div class="cv"><dt>Collective</dt><dd id="f-coll"></dd></div><div><dt>Height</dt><dd id="f-alt"></dd></div><div><dt>Climb</dt><dd id="f-vs"></dd></div>
-  <div><dt>Airspeed</dt><dd id="f-air"></dd></div><div><dt>Heading</dt><dd id="f-hdg"></dd></div><div class="way"><dt>Pad</dt><dd><svg viewBox="-10 -10 20 20" aria-hidden="true"><path id="f-way" d="M0-8L6 7L0 3L-6 7Z"/></svg><span id="f-pad"></span></dd></div>
+  <div class="cv"><dt>Collective</dt><dd id="f-coll"></dd></div><div class="ihud"><dt>Height</dt><dd id="f-alt"></dd></div><div><dt>Climb</dt><dd id="f-vs"></dd></div>
+  <div class="ihud"><dt>Airspeed</dt><dd id="f-air"></dd></div><div class="ihud"><dt>Heading</dt><dd id="f-hdg"></dd></div><div class="way"><dt>Pad</dt><dd><svg viewBox="-10 -10 20 20" aria-hidden="true"><path id="f-way" d="M0-8L6 7L0 3L-6 7Z"/></svg><span id="f-pad"></span></dd></div>
   <div class="drift"><dt>Drift</dt><dd id="f-drift"></dd><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46"/><circle r="23"/><path d="M0-46V46M-46 0H46"/><path class="nose" d="M0-13L7 10H-7Z"/><line id="f-dv" x1="0" y1="0" x2="0" y2="0"/><circle id="f-dp" r="4"/></svg></div></dl></div>`;
 export const CHAL = `<div class="chal infly" role="group" aria-label="Challenges">${Object.entries(GOAL).map(([k, g]) => `<button data-ch="${k}" aria-pressed="false">${g.name}<small></small></button>`).join('')}</div>
   <div class="frun" id="f-run" hidden><div><b id="r-big"></b><span id="r-txt" role="status"></span></div><svg viewBox="-50 -50 114 100" aria-hidden="true"><path d="M0-9L5 7H-5Z"/><rect id="r-box" x="-20" y="-20" width="40" height="40"/><circle id="r-dot" r="4.5"/><g id="r-up"><path class="ax" d="M58-40V40"/><rect x="53" y="-20" width="10" height="40"/><circle id="r-h" cx="58" r="4"/></g></svg><button id="r-x">Stop</button></div>`;
@@ -175,10 +175,10 @@ export function makeFly({$, onInput, camera, look, sound, touring}) {
   function note() {
     const o = io.out; const off = o.coll !== null && !lv.on; const u = $('#lever u'); u.hidden = !off; if (off) u.style.setProperty('--h', o.coll / 100);
     if (tip && s.t > tip.until) tip = null;
-    // the throttle message comes back when the throttle moves, and goes after 10 s
+    // the throttle message is for hands that fly with the hardware: it comes back when the throttle moves, and goes after 10 s
     const want = off && Math.abs(o.coll - s.coll) > 3; if (!want || Math.abs(o.coll - (lv.told ?? -99)) > 2) { lv.told = want ? o.coll : null; lv.since = s.t; }
     const idle = s.ground && !guide.on ? (!c.power ? 'Start the engines to fly' : s.om > F.om0 * 0.97 && s.coll < 3 && o.coll === null ? 'Raise the collective to lift off' : '') : '';
-    const t = io.news ? io.news.t + (io.news.lever && !s.ground ? '. The collective stays where it is' : '') : tip ? tip.t : want && s.t - lv.since < 10 ? (s.ground ? 'Pull the throttle back to take the collective' : `Move the throttle to ${n0(s.coll)}% to take the collective`) : o.centre ? 'Centre the pedals to use them' : !c.power && !s.ground ? (c.assist && !lv.on ? 'Engines off. Assist glides and lands: you steer' : 'Engines off. Collective down, then flare near the ground') : idle;
+    const t = io.news ? io.news.t + (io.news.lever && !s.ground ? '. The collective stays where it is' : '') : tip ? tip.t : !c.power && !s.ground ? (c.assist && !lv.on ? 'Engines off. Assist glides and lands: you steer' : 'Engines off. Collective down, then flare near the ground') : want && used.hw && s.t - lv.since < 10 ? (s.ground ? 'Pull the throttle back to take the collective' : `Move the throttle to ${n0(s.coll)}% to take the collective`) : o.centre ? 'Centre the pedals to use them' : idle;
     const el = $('#f-note'); el.hidden = !t || !!s.stop; if (t) set('#f-note', t);
   }
   const hold = (id, move, end) => {

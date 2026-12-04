@@ -37,7 +37,7 @@ export function makeGuide({$, touring}) {
         if (k !== at) { at = k; document.body.dataset.step = ['power', 'lever', 'cyc', 'lever', ''][k]; [...el.querySelectorAll('li')].forEach((li, i) => { li.className = i < k ? 'ok' : i === k ? 'now' : ''; }); $('#g-skip').textContent = k === 4 ? 'Close' : 'Skip'; }
       }
       const t = at >= 4 ? (c.power ? `That was a whole flight. ${kind === 'keys' ? 'E stops' : 'Stop engines stops'} the rotor` : 'That was a whole flight')
-        : at === 0 && c.power ? `The rotor comes up to speed: ${Math.round((s.om / F.om0) * 100)}%` : SAY[['start', 'lift', 'hover', 'land'][at]][kind];
+        : at === 0 && c.power ? `The rotor comes up to speed: ${Math.round((s.om / F.om0) * 100)}%` : at === 1 && s.ground && s.coll > 4 && kind !== 'stick' ? `Keep going until it lifts off, near 60%: now ${Math.round(s.coll)}%` : SAY[['start', 'lift', 'hover', 'land'][at]][kind];
       el.hidden = !!hide; if (hide) { delete document.body.dataset.step; if (at < 4) at = -1; } if ($('#g-txt').textContent !== t) $('#g-txt').textContent = t;
     },
     leave() { on = false; $('#guide').hidden = true; delete document.body.dataset.step; },

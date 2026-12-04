@@ -7,7 +7,7 @@ import {Part, REACH, V, bake, clamp, smallCount, ss} from './geo.js';
 import {LIFT as RISE, along, makeLeaders, pathOf, spread} from './explode.js';
 import {UNI, depthMaterial, ghostMaterial, makeMaterials, matClass} from './materials.js';
 import {buildAirframe} from './airframe.js';
-import {HUB, LIFT, buildRotor} from './rotor.js';
+import {HUB, LIFT, TAIL, buildRotor} from './rotor.js';
 import {buildPower} from './power.js';
 import {buildInterior} from './interior.js';
 
@@ -169,6 +169,7 @@ export function buildAircraft(opts = {}) {
   const corners = [];
   for (const n of nodes) {
     if (/^blade/.test(n.name)) continue; const b = new THREE.Box3(); for (const m of n.g.children) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox); } if (b.isEmpty()) continue;
+    if (/^tailBlade/.test(n.name)) { b.min.x = TAIL.x - 1.42; b.max.x = TAIL.x + 1.42; b.min.y = TAIL.y - 1.42; b.max.y = TAIL.y + 1.42; } // it turns: the room it needs is its whole disc
     for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) corners.push([V(x, y, z), n]);
   }
   const hull = (ex = 0) => corners.map(([c, n]) => { const p = along(n.path, ex, V()).add(c); p.y += RISE * ss(0, 0.6, ex); return p; });

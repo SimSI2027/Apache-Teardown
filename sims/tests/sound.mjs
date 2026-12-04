@@ -8,17 +8,21 @@ const b = await launch('test'); let bad = 0; const ok = (n, c, x = '') => { if (
 const js = (await createRequire(path.join(DEPS, 'x.js'))('esbuild').build({entryPoints: ['sims/apache-shared/sound.js'], bundle: true, write: false, format: 'iife', globalName: 'SND'})).outputFiles[0].text;
 const base = {...readout(parked({om: F.om0, ng: 0.8, ground: 0})), nr: 100, coll: 62, lift: 1, climb: 0, speed: 0, bank: 0, torque: 70, onGround: false, hits: 0, hit: 0};
 const at = (nr, o = {}) => ({...base, nr: nr * 100, rotor: 289 * nr, tail: 1403 * nr, ...o});
+{ // Playwright's WebKit for Windows has no Web Audio: then the page must say so, and the rest needs a real Safari
+  const p = await b.newPage(); if (!(await p.evaluate(() => 'AudioContext' in window))) {
+    console.log('--- no Web Audio in this browser: the sound itself needs a real device'); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); await p.goto(`${url}?idle=999`); await p.waitForFunction(() => window.SIM_SHOWN, null, {timeout: 90000}); await p.waitForTimeout(4000); await p.click('#fly'); await p.waitForFunction(() => LIVE.flying === 2, null, {timeout: 30000}); await p.click('#f-sound');
+    ok('the Sound button says there is none', await p.waitForFunction(() => document.querySelector('#f-sound').textContent === 'No sound', null, {timeout: 5000}).then(() => true, () => false)); ok('no errors', errs.length === 0, errs[0]); await b.close(); console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0); } await p.close(); }
 {
   const p = await b.newPage(); await p.setContent('<p>'); await p.addScriptTag({content: js});
   // 2 s of sound for one state; solo: only one voice. Returns rms, peak, and the size of a frequency or band in it
   const render = (m, o = {}) => p.evaluate(async ([m, o]) => {
     const R = 48000; const c = new OfflineAudioContext(1, R * 2.5, R); const s = SND.makeSound(c); s.set(m, 0, 1); for (let t = 0.1; t < 2.4; t += 0.1) s.set(t > 0.7 && o.thump ? {...m, ...o.thump} : m, t, 1);
-    const d = (await c.startRendering()).getChannelData(0).subarray(R * 0.5); let q = 0; let pk = 0; for (const x of d) { q += x * x; pk = Math.max(pk, Math.abs(x)); }
+    const d = (await c.startRendering()).getChannelData(0).subarray(R * 0.5); let q = 0; let pk = 0; let lp = 0; let hi = 0; for (const x of d) { q += x * x; lp += (x - lp) * 0.04; hi += (x - lp) ** 2; pk = Math.max(pk, Math.abs(x)); } // hi: the part above 300 Hz, the crack of the blades
     const tone = (f) => { let a = 0; let e = 0; for (let i = 0; i < d.length; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / d.length); a += w * d[i] * Math.cos((2 * Math.PI * f * i) / R); e += w * d[i] * Math.sin((2 * Math.PI * f * i) / R); } return (4 * Math.hypot(a, e)) / d.length; };
     // the pulse rate: the frequency whose first harmonics together are strongest
     const comb = (f0, f1, n) => { let best = [0, 0]; for (let f = f0; f <= f1; f += 0.1) { let v = 0; for (let h = 1; h <= n; h++) v += tone(f * h); if (v > best[0]) best = [v, f]; } return best[1]; };
     let hit = 0; for (let i = R * 0.15; i < R * 0.6; i++) hit = Math.max(hit, Math.abs(d[i]));
-    return {rms: Math.sqrt(q / d.length), peak: pk, hit, bpf: o.bpf ? comb(o.bpf[0], o.bpf[1], 5) : 0, tones: (o.tones || []).map(tone)};
+    return {rms: Math.sqrt(q / d.length), sharp: Math.sqrt(hi / d.length), peak: pk, hit, bpf: o.bpf ? comb(o.bpf[0], o.bpf[1], 5) : 0, tones: (o.tones || []).map(tone)};
   }, [m, o]);
   console.log('--- the sound graph, measured');
   const full = await render(at(1), {bpf: [16, 23]}); const slow = await render(at(0.9), {bpf: [14, 23]});
@@ -28,7 +32,7 @@ const at = (nr, o = {}) => ({...base, nr: nr * 100, rotor: 289 * nr, tail: 1403 
   ok('and it is louder at full speed', w10.rms > w6.rms * 1.5); ok('everything still: silence', (await render({...at(0), core: 0, coll: 0, torque: 0, lift: 0, onGround: true})).rms < 1e-4);
   ok('a soft knock on touchdown, louder when harder', await (async () => { const g = {...at(0), core: 0, coll: 0, torque: 0, lift: 0, onGround: true}; const a = await render(g, {thump: {hits: 1, hit: 0.4}}); const c = await render(g, {thump: {hits: 1, hit: 2.4}}); return a.hit > 0.03 && c.hit > a.hit * 1.4 && c.peak < 0.9; })());
   const L = (o) => levels({...base, ...o}); ok('slap: none in the hover, some in a fast descent, more in a descending turn and in a pull-up', L({}).slap === 0 && L({speed: 30, climb: -4}).slap > 0.05 && L({speed: 30, climb: -4, bank: 25}).slap > L({speed: 30, climb: -4}).slap * 2 && L({lift: 1.5}).slap > 0.4);
-  const g = await render(at(1, {lift: 1.5})); ok('slap is heard', g.rms > full.rms * 1.1, `${(20 * Math.log10(g.rms / full.rms)).toFixed(1)} dB`); const v = await render({...N(0), speed: 45}); const v2 = await render({...N(0), speed: 22}); ok('wind grows with speed', v.rms > v2.rms * 2, `${(20 * Math.log10(v.rms / v2.rms)).toFixed(1)} dB from 43 to 87 kt`);
+  const g = await render(at(1, {lift: 1.5})); ok('slap is heard', g.sharp > full.sharp * 1.2, `${(20 * Math.log10(g.sharp / full.sharp)).toFixed(1)} dB above 300 Hz`); const v = await render({...N(0), speed: 45}); const v2 = await render({...N(0), speed: 22}); ok('wind grows with speed', v.rms > v2.rms * 2, `${(20 * Math.log10(v.rms / v2.rms)).toFixed(1)} dB from 43 to 87 kt`);
   const worst = await render(at(1.15, {core: 44700, coll: 100, lift: 2, climb: -6, speed: 70, bank: 60, torque: 130, vrs: 1, lowNr: true}), {thump: {hits: 1, hit: 5}}); ok('everything at once: no clipping', worst.peak <= 0.891, `peak ${worst.peak.toFixed(3)} (${(20 * Math.log10(worst.peak)).toFixed(1)} dB)`); ok('normal flight stays under the limiter\'s curve', full.peak < 0.6 && full.rms > 0.03, `peak ${full.peak.toFixed(2)}, ${(20 * Math.log10(full.rms)).toFixed(0)} dB rms`);
   await p.close();
 }

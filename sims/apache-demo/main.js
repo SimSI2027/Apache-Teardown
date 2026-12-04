@@ -99,7 +99,7 @@ const measure = () => {
   const o = {l: 8, r: size.w - 8, t: 8, b: size.h - 8}; const box = (q) => { const e = $(q); const r = e && e.getBoundingClientRect(); return r && r.width && r.height ? r : null; };
   const left = (q, g = 12) => { const r = box(q); if (r) o.l = Math.max(o.l, r.right + g); }; const right = (q, g = 12) => { const r = box(q); if (r) o.r = Math.min(o.r, r.left - g); };
   const top = (q, g = 8) => { const r = box(q); if (r) o.t = Math.max(o.t, r.bottom + g); }; const bottom = (q, g = 12) => { const r = box(q); if (r) o.b = Math.min(o.b, r.top - g); };
-  if (size.lay === 'wide') { left('.head'); left('.data'); left('.fdata'); right('.parts'); right('.views'); right('.chal'); right('.frun'); right('.fctl'); top('.tour'); bottom('.draw'); bottom('.ctl'); bottom('.foot', 4); }
+  if (size.lay === 'wide') { left('.head'); left('.data'); left('.fdata'); right('.parts'); right('.views'); right('.chal'); right('.frun'); right('.fctl'); top('.tour'); if (box('.draw')?.width > 300) bottom('.draw'); bottom('.ctl'); bottom('.foot', 4); }
   else if (size.lay === 'side') { if (flying) { left('.fbtn'); right('.sticks'); right('.frun'); top('.fdata'); } else { top('.head', 2); top('.tour'); } right('.parts'); right('.views'); right('.data'); right('.ctl'); bottom('.foot', 4); }
   else { top('.head', 2); top('.fdata'); top('.tour'); bottom('.tabs'); }
   if (size.lay === 'tall') { const r = box('.frun'); if (r && r.top > size.h * 0.4) bottom('.frun'); else top('.frun'); } if (flying) { const g = box('.guide'); if (g) o.t = Math.max(o.t, g.bottom + 8); else if (size.lay !== 'wide') o.t += 38; } // a line for messages
@@ -147,7 +147,7 @@ const ph = {rotor: 1.43, tail: 0.5, tailShaft: 0, input: 0, engine: 0, core: 0};
 const slew = {az: 0, el: 0};
 let tscale = 20;
 let running = false; // the start-up sequence
-let flying = 0; // 0 study, 1 settling onto the pad, 2 flying
+let studyTier = 0; let flying = 0; // 0 study, 1 settling onto the pad, 2 flying
 const viewOf = (k) => (k === 'chase' ? CHASE : k === 'pilot' ? PILOT : VIEWS[k]);
 
 const press = (el, on) => el.setAttribute('aria-pressed', String(!!on));
@@ -168,7 +168,7 @@ let snd = null; let sndOn = false; let sndAt = 0;
 let sndMod = null; const sndLoad = () => (sndMod ||= import('../apache-shared/sound.js'));
 const sound = async () => {
   sndOn = !sndOn; press($('#f-sound'), sndOn);
-  if (!snd && sndOn) { let ctx; try { ctx = new AudioContext(); const {makeSound} = await sndLoad(); snd ||= makeSound(ctx); } catch { sndOn = false; press($('#f-sound'), false); return; } }
+  if (!snd && sndOn) { let ctx; try { ctx = new AudioContext(); ctx.resume(); const {makeSound} = await sndLoad(); snd ||= makeSound(ctx); } catch { sndOn = false; press($('#f-sound'), false); $('#f-sound').textContent = 'No sound'; $('#f-sound').disabled = true; return; } } // resume at once: Safari only allows it inside the tap
   if (sndOn) snd.ctx.resume();
 };
 addEventListener('visibilitychange', () => { if (snd) { if (document.hidden) snd.ctx.suspend(); else if (sndOn) snd.ctx.resume(); } });
@@ -184,7 +184,7 @@ const act = {
   // into Fly mode: the rotor runs down and the aircraft settles, then the flight model takes over from that same pose
   fly() {
     if (flying) { land(); return; }
-    document.activeElement?.blur(); flying = 1; sys = null; explodeTo = 0; tog.xray = 0; running = false; view = 'chase'; viewAt = T; center(); document.body.dataset.tab = 'stick'; keys(false);
+    document.activeElement?.blur(); flying = 1; studyTier = tier; sys = null; explodeTo = 0; tog.xray = 0; running = false; view = 'chase'; viewAt = T; center(); document.body.dataset.tab = 'stick'; keys(false);
     sAnim = {from: s, to: 0, t0: T, dur: s > 0.02 ? 2.2 : 0.05, then: () => { pilot.enter(); flying = 2; }};
     sync();
   },
@@ -199,6 +199,7 @@ const act = {
 // back to the study: the aircraft may be a kilometre away, so a quick paper-coloured blink hides the jump
 const land = (now = false) => {
   const go = () => {
+    if (!lockTier && tier !== studyTier) { tier = studyTier; applyTier(); perf.age = perf.slow = 0; } // the study view gets its own quality back
     pilot.leave(); flying = 0; val.fly = 0; view = 'hero'; viewAt = T; center(); document.body.dataset.tab = 'parts'; const V = VIEWS.hero;
     Object.assign(cam, {az: V.az, el: V.el, ...frameAll(V, measure(), 0), fov: V.fov, vel: {}}); V.t.forEach((x, i) => { cam.t[i] = x; });
     s = 0; sAnim = {from: 0, to: 1, t0: T, dur: 2.5}; sync();
@@ -268,9 +269,9 @@ function schematic(m) {
   const r = dc.getBoundingClientRect(); if (r.width < 20) return;
   const pr = Math.min(2, devicePixelRatio || 1); const W = Math.round(r.width * pr); const H = Math.round(r.height * pr);
   if (dc.width !== W || dc.height !== H) { dc.width = W; dc.height = H; }
-  const night = tog.thermal; const ink = night ? '#eef0ee' : '#1b1e1c'; const soft = night ? '#a3aaa5' : '#5b615d'; const hot = night ? '#ff8a55' : '#ff5a1f';
+  const night = tog.thermal; const ink = night ? '#eef0ee' : '#1b1e1c'; const soft = night ? '#a3aaa5' : '#5b615d'; const hot = night ? '#ff8a55' : '#e2470f'; // a shade darker than the working part: 3:1 on the pale panel
   const small = r.width < 360; const k = Math.min(r.width / (small ? 250 : 520), r.height / 176) * pr;
-  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W / k, H / k);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(k, 0, 0, k, small ? Math.max(0, (W - 250 * k) / 2) : 0, 0);
   g.font = '12px Inter, sans-serif'; g.textBaseline = 'middle';
   const live = clamp(m.nr / 20); const load = clamp(m.torque / 100);
   const S = small ? 0.48 : 1; const X = (x) => x * S;
@@ -378,7 +379,7 @@ const glide = (o, k, to, dt, time) => {
   if (Math.abs(o[k] - to) < 0.0008 && Math.abs(v) < 0.004) { o[k] = to; v = 0; } vels.set(key, v);
 };
 const perf = {n: 0, sum: 0, slow: 0, age: 0, fps: 0};
-const FLOOR = [45, 40, 32, 26]; // step down when the real frame rate stays under this
+const FLOOR = [45, 40, 32, 26]; const FLOOR_FLY = [46, 46, 46, 26]; // step down when the real frame rate stays under this; flying needs more
 let last = performance.now(); let frames = 0; let tourDue = INTRO + 0.6;
 const set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 // what the pilot sees projected in front of the eye: the numbers stay in the middle, the horizon, the nose and the flight path lie where they really are
@@ -411,7 +412,7 @@ const frame = (now) => {
   if (perf.sum >= 0.5) {
     perf.fps = perf.n / perf.sum;
     if (!lockTier && perf.age > 1.5 && tier < TIERS.length - 1) {
-      perf.slow = perf.fps < FLOOR[tier] ? perf.slow + 1 : 0;
+      perf.slow = perf.fps < (flying ? FLOOR_FLY : FLOOR)[tier] ? perf.slow + 1 : 0;
       // far below the mark: skip a step, or the lowest comes too late
       if (perf.slow >= (perf.fps < 15 ? 2 : 3)) { tier = Math.min(TIERS.length - 1, tier + (perf.fps < 18 ? 2 : 1)); applyTier(); perf.age = perf.slow = 0; }
     }

@@ -1,4 +1,5 @@
 // Fly mode: the visitor's hands on the flight model. The controls here only write `hands`; flight.js does everything else.
+import {LEGS} from '../apache-shared/gear.js';
 import {F, KT, hands, flyingState, parked, place, readout, run, washOf} from '../apache-shared/flight.js';
 import {GOAL, begin, track} from '../apache-shared/challenge.js';
 import {GUIDE, makeGuide} from './guide.js';
@@ -19,7 +20,8 @@ export const HUD = `<div class="fdata"><dl>
   <div><dt>Rotor</dt><dd id="f-nr"></dd></div><div><dt>Torque</dt><dd id="f-tq"></dd><i class="meter"><i id="f-mtq"></i></i></div><div class="pw"><dt>Power</dt><dd id="f-pw"></dd></div>
   <div class="cv"><dt>Collective</dt><dd id="f-coll"></dd></div><div class="ihud"><dt>Height</dt><dd id="f-alt"></dd></div><div><dt>Climb</dt><dd id="f-vs"></dd></div>
   <div class="ihud"><dt>Airspeed</dt><dd id="f-air"></dd></div><div class="ihud"><dt>Heading</dt><dd id="f-hdg"></dd></div><div class="way"><dt>Pad</dt><dd><svg viewBox="-10 -10 20 20" aria-hidden="true"><path id="f-way" d="M0-8L6 7L0 3L-6 7Z"/></svg><span id="f-pad"></span></dd></div>
-  <div class="drift"><dt>Drift</dt><dd id="f-drift"></dd><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46"/><circle r="23"/><path d="M0-46V46M-46 0H46"/><path class="nose" d="M0-13L7 10H-7Z"/><line id="f-dv" x1="0" y1="0" x2="0" y2="0"/><circle id="f-dp" r="4"/></svg></div></dl></div>`;
+  <div class="drift"><dt>Drift</dt><dd id="f-drift"></dd><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46"/><circle r="23"/><path d="M0-46V46M-46 0H46"/><path class="nose" d="M0-13L7 10H-7Z"/><line id="f-dv" x1="0" y1="0" x2="0" y2="0"/><circle id="f-dp" r="4"/></svg></div>
+  <div class="wow"><dt>On wheels</dt><dd id="f-wow"></dd><svg viewBox="0 0 150 60" aria-hidden="true">${['L', 'T', 'R'].map((k, i) => `<rect x="${19 + i * 50}" y="1" width="12" height="36" rx="2"/><rect class="in" id="f-s${k}" x="${21.5 + i * 50}" y="3.5" width="7" height="0"/><text id="f-w${k}" x="${25 + i * 50}" y="54"></text>`).join('')}</svg></div></dl></div>`;
 export const CHAL = `<div class="chal infly" role="group" aria-label="Challenges">${Object.entries(GOAL).map(([k, g]) => `<button data-ch="${k}" aria-pressed="false">${g.name}<small></small></button>`).join('')}</div>
   <div class="frun" id="f-run" hidden><div><b id="r-big"></b><span id="r-txt" role="status"></span></div><svg viewBox="-50 -50 114 100" aria-hidden="true"><path d="M0-9L5 7H-5Z"/><rect id="r-box" x="-20" y="-20" width="40" height="40"/><circle id="r-dot" r="4.5"/><g id="r-up"><path class="ax" d="M58-40V40"/><rect x="53" y="-20" width="10" height="40"/><circle id="r-h" cx="58" r="4"/></g></svg><button id="r-x">Stop</button></div>`;
 export const CTL = `<div class="fctl">
@@ -114,6 +116,9 @@ export function makeFly({$, onInput, camera, look, sound, touring}) {
       $('#f-dv').setAttribute('x2', x); $('#f-dv').setAttribute('y2', y); $('#f-dp').setAttribute('cx', x); $('#f-dp').setAttribute('cy', y); set('#f-drift', `${(v / KT).toFixed(v / KT < 9.95 ? 1 : 0)} kt`);
       // the way back to the pad: how far, and an arrow seen from the pilot's seat
       const far0 = Math.hypot(s.n, s.e); set('#f-pad', far0 < 10 ? 'here' : far0 < 995 ? `${n0(far0 / 10) * 10} m` : `${(far0 / 1000).toFixed(1)} km`); const way = $('#f-way'); way.parentNode.style.display = far0 < 10 ? 'none' : ''; way.setAttribute('transform', `rotate(${(((Math.atan2(-s.e, -s.n) - s.psi) * 180) / Math.PI).toFixed(0)})`);
+      // the wheels: how far each strut is pushed in, and its share of the weight
+      $('.fdata').classList.toggle('down', m.agl < 0.6); set('#f-wow', `${n0(m.wow)}%`);
+      for (const [k, i] of [['L', 1], ['T', 2], ['R', 0]]) { const k1 = m.gear.x[i] / LEGS[i].travel; const r = $(`#f-s${k}`); r.setAttribute('height', (31 * clamp(k1)).toFixed(1)); r.classList.toggle('over', k1 > 0.9); set(`#f-w${k}`, `${n0(m.gear.f[i] * 100)}%`); }
       const lv = $('#lever'); lv.style.setProperty('--v', s.coll / 100);
       const cy = $('#cyc'); cy.style.setProperty('--x', c.lat); cy.style.setProperty('--y', -c.lon); cy.style.setProperty('--ax', clamp(s.lat)); cy.style.setProperty('--ay', -clamp(s.lon));
       const pe = $('#pedals'); pe.style.setProperty('--x', c.ped); pe.style.setProperty('--ax', clamp(s.pdl));

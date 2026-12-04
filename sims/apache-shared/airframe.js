@@ -3,6 +3,7 @@
 // cutaway can dissolve them; every panel has thickness and sits on frames.
 import * as THREE from 'three';
 import {V, clamp, lerp, loft, table} from './geo.js';
+import {buildLegs} from './legs.js';
 
 // ------------------------------------------------------------------ profiles
 // lower hull: x, waterline height, half width there, max half width, belly height, belly half width
@@ -420,40 +421,8 @@ export function buildAirframe(node) {
     for (const z of [1.7, -1.7]) p.shell('skin2', 'skin2', (v, u) => S(true)(z, v).lerp(S(false)(z, v), u), 0, 1, 14, 0, 1, 1, 0, z > 0);
     p.cyl('strut', V(14.2, 1.3, 0.12), V(14.2, 1.3, -0.12), 0.04, 0.04, 12);
   });
-  // ---------------------------------------------------------------- landing gear
-  for (const sd of [1, -1]) {
-    node(`gear${sd > 0 ? 'P' : 'S'}`, {local: (S) => hang(S, 2.95, 1.05, -0.145), ex: [0, -0.35, 0.55 * sd]}, (p) => {
-      p.side = sd;
-      const W = V(3.82, 0.325, 1.015);
-      wheel(p, W, 0.325, 0.21);
-      p.cyl('strut', V(2.95, 1.05, 0.7), V(3.78, 0.38, 0.83), 0.075, 0.062, 16); // trailing arm
-      p.cyl('strut', V(3.78, 0.33, 0.78), V(3.82, 0.325, 0.95), 0.045, 0.045, 12);
-      p.rbox('strut', 0.2, 0.15, 0.09, 0.025, 3.75, 0.36, 0.84, 0, 0, -0.35); p.n('brake calipers'); p.tube('strut', [[3.78, 0.34, 0.8], [3.8, 0.33, 0.74], [3.8, 0.35, 0.7]], 0.018, 10);
-      // the step bracket over the tyre (front photo)
-      p.tube('strut', [[3.5, 0.63, 0.82], [3.56, 0.66, 0.95], [3.66, 0.665, 1.09], [3.9, 0.665, 1.11]], 0.014, 14); p.tube('strut', [[3.52, 0.6, 0.83], [3.66, 0.625, 0.96], [3.78, 0.62, 1.05]], 0.012, 12);
-      p.cyl('strut', V(3.35, 1.2, 0.69), V(3.6, 0.56, 0.8), 0.058, 0.058, 14); p.cyl('steel', V(3.6, 0.56, 0.8), V(3.68, 0.42, 0.82), 0.038, 0.038, 12); // shock strut
-      for (const t of [0.1, 0.5, 0.9]) p.torus('strut', 0.059, 0.01, V(3.35, 1.2, 0.69).lerp(V(3.6, 0.56, 0.8), t), V(0.25, -0.64, 0.22), 16, 6);
-      p.tube('hose', [[3.0, 1.0, 0.56], [3.35, 0.76, 0.7], [3.7, 0.5, 0.82], [3.8, 0.4, 0.86]], 0.01, 18);
-      p.tube('line', [[3.02, 1.06, 0.58], [3.4, 0.74, 0.71], [3.74, 0.46, 0.82]], 0.007, 14);
-      p.n('brake hoses', 2);
-      p.rbox('strut', 0.16, 0.03, 0.14, 0.01, 3.2, 0.62, 0.72, 0, 0, -0.5); p.cyl('strut', V(3.25, 0.82, 0.62), V(3.2, 0.62, 0.72), 0.018, 0.018, 8);
-      p.n('steps');
-    });
-  }
-  node('tailGear', {local: (S) => hang(S, 13.72, 0.66, -0.17), ex: [1.2, -0.4, 0]}, (p) => {
-    wheel(p, V(14.46, 0.195, 0), 0.195, 0.13);
-    for (const z of [0.1, -0.1]) p.cyl('strut', V(14.44, 0.2, z), V(14.3, 0.56, z * 0.7), 0.024, 0.03, 10);
-    p.cyl('strut', V(14.42, 0.2, 0.1), V(14.42, 0.2, -0.1), 0.022, 0.022, 8);
-    p.cyl('strut', V(14.3, 0.56, 0), V(13.72, 0.66, 0), 0.05, 0.06, 12); p.cyl('strut', V(14.28, 0.6, 0), V(13.82, 1.08, 0), 0.045, 0.045, 12); p.cyl('steel', V(14.3, 0.57, 0), V(14.1, 0.78, 0), 0.032, 0.032, 10);
-    p.n('strut links', 2);
-  });
+  buildLegs(node);
 
-  function wheel(p, c, r, w) {
-    p.lathe('tyre', [[-w / 2, r * 0.56], [-w / 2, r * 0.8], [-w * 0.42, r * 0.93], [-w * 0.26, r], [w * 0.26, r], [w * 0.42, r * 0.93], [w / 2, r * 0.8], [w / 2, r * 0.58], [w * 0.36, r * 0.52]], c, V(0, 0, 1), 44);
-    for (const k of [-0.12, 0, 0.12]) p.torus('antenna', r * 1.001, 0.004, V(c.x, c.y, c.z + k * w * 1.4), V(0, 0, 1), 44, 5);
-    p.lathe('strut', [[-w * 0.46, 0], [-w * 0.46, r * 0.56], [w * 0.4, r * 0.56], [w * 0.36, r * 0.48], [w * 0.2, r * 0.4], [w * 0.22, r * 0.2], [w * 0.4, r * 0.17], [w * 0.42, 0]], c, V(0, 0, 1), 32);
-    p.bolts('steel', V(c.x, c.y, c.z + w * 0.21), V(0, 0, 1), r * 0.31, 8, 0.011, 0.014);
-  }
   function rib(p, z) { p.add(ribPlate(line(11, (k) => wingTop(z, 0.02 + k * 0.096)), 0.012, line(11, (k) => wingBot(z, 0.02 + k * 0.096))), 'rib'); }
 }
 

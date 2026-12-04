@@ -150,7 +150,7 @@ Ported from the `wasp` film (24 s), beat times x 0.875 for 21 s.
 | Blade pitch in degrees, power curve | Calculated, fitted to NASA flight data |
 | Start-up timing | Invented; labelled "simulation pacing" on the page |
 | Engine core speed, 44,700 rpm | T700-700 design value, assumed the same for the 701C |
-| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; legs extend 13 cm in flight; tailplane 26° in the hover, and about 3° trailing edge down at rest (approx., read off the side drawing) | Measured off one calibrated AH-64D front photo (500 mm lens) |
+| Radome, 1.31 m across and 0.46 m tall; nacelles 2.78 m over both; wheels hang 13 cm lower in flight; tailplane 26° in the hover, and about 3° trailing edge down at rest (approx., read off the side drawing) | Measured off one calibrated AH-64D front photo (500 mm lens) |
 | Rotor plane, 3.73 m | Between the AH-64A drawing (3.60) and the AH-64D photo (3.80), inside the 3% rule |
 
 ## 8. The flight model
@@ -213,6 +213,29 @@ The Apache has wheels, not skids: two main wheels and a tail wheel. The parking 
 With a real throttle lever in Assist, the lever is the collective and Assist adds or takes at most 4% (invented) to damp the climb and hold the height.
 Assist is our own simple stability system, not the aircraft's. Damped gives direct controls with every rotation slowed, the closest of the three to how the real aircraft is flown. Raw has no help at all.
 
+## 9. The landing gear
+
+`apache-shared/gear.js`: pure functions, SI units, no three.js. Test: `node sims/tests/gear.test.mjs`. Each leg is an air spring and an oil damper in line with its tyre. Weight on wheels = weight less rotor thrust, shared between the three wheels by the centre of gravity.
+
+| What | Value | Basis |
+|---|---|---|
+| Layout | two trailing arms on one cross tube, an air-and-oil strut on each, a tail wheel on its own arm and strut | [USARTL], photos |
+| Main tyre | 8.50-10; loaded radius 10.8 in, flat on its rim at 6.8 in | [USARTL] |
+| Strut | air spring: force = preload x (1 - travel / gas column)^-1.1 | the usual polytropic law; exponent approx. |
+| Arm's hinge to the axle; strut on the arm | 43.6 in; 26.4 in from the hinge | [USARTL]; drawn at photo scale |
+| Design landing | 10 ft/s uses the full stroke at about 3 g | [USARTL] |
+| Wheels hang below the standing line in flight | 13 cm | measured off a calibrated AH-64D photo. The YAH-64 prototype's 19 cm [USARTL] does not fit the photo, so the photo decides |
+| Main axle travel 125 mm, gas column 135 mm, damping, all tail leg numbers | | **approx.** |
+
+| Check | Model | Published [USARTL] |
+|---|---|---|
+| Drop at 9.1 ft/s: load, strut stroke, axle travel | 21,600 lb, 2.40 in, 9.77 in | 21,000 lb, 2.31 in, 9.90 in (the damping is fitted on this one) |
+| Drop at 10.9 ft/s: the same | 36,800 lb, 2.68 in, 10.86 in | 34,800 lb, 2.56 in, 11.75 in (predicted) |
+| Standing: main axle travel, tyre squash | 79 mm, 51 mm | |
+| Collective where a wheel leaves the ground, Raw | tail 52%, right 55%, left 56% | |
+| Landing at 0.6 m/s | 1.17 x weight | |
+| Landing at 10 ft/s | 3.3 x weight, full stroke | about 3 g, full stroke |
+
 ## Sources
 
 | Tag | URL |
@@ -230,3 +253,4 @@ Assist is our own simple stability system, not the aircraft's. Damped gives dire
 | ARL | https://archive.org/details/DTIC_ADA502520 (ARL-TR-4865) |
 | JOHNSON-VRS | https://rotorcraft.arc.nasa.gov/Publications/files/Johnson%20TP-2005-213477.pdf (NASA/TP-2005-213477) |
 | FAA-HFH | https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch11.pdf (Helicopter Flying Handbook, chapter 11) |
+| USARTL | https://archive.org/details/DTIC_ADA048891 (USAAMRDL-TR-77-27, Advanced Technology Helicopter Landing Gear; approved for public release) |

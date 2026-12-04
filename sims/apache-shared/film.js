@@ -3,6 +3,7 @@
 // as the wasp's tour_v2.js, with distances scaled to metres. Every beat comes from the entry's timeline.json.
 import {K, TIME_SCALE, state} from './model.js';
 import {createStage} from './stage.js';
+import {bodyUp} from './aircraft.js';
 import {SYS} from '../apache-demo/script.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -128,7 +129,7 @@ export function filmSim(TL) {
         const near = open.nose;
         // on the turntable the camera aims at the middle of the aircraft, which swings round the mast
         const mid = 2.5 * ss(F.EXP, F.EXP + 1, t) * (1 - ss(F.ASM + 0.6, F.ASM + 1.6, t)); const mx = mid * Math.cos(f.yaw * D); const mz = -mid * Math.sin(f.yaw * D);
-        st.frame({m: F.m, ph, open, explode: ex, cut: 0, xray: 0, thermal: 0, work, slew: {az: 22 * near * Math.sin(t * 2), el: 6 * near * Math.sin(t * 1.4)}, flight: {...f, y: f.y + F.m.height}},
+        st.frame({m: F.m, ph, open, explode: ex, cut: 0, xray: 0, thermal: 0, work, slew: {az: 22 * near * Math.sin(t * 2), el: 6 * near * Math.sin(t * 1.4)}, flight: {...f, y: f.y + bodyUp(F.m)}},
           {t: [tx - back(f.x) + mx, ty - back(f.y), tz - back(f.z) + mz], az, el, d, fov, sx: -0.012, sy: 0.0});
         q('.num').textContent = n0(F.m.rotor); const sc = F.scaleAt(t); q('.unit span').textContent = `drawn at 1/${sc < 21 ? 20 : sc > 900 ? 1000 : Math.round(sc / 10) * 10} speed`;
         labels(t);

@@ -2,7 +2,7 @@
 // any click, drag, wheel or key hands control over, 25 s of quiet takes it back.
 import {warmComposer} from '../kit/warm.js';
 import {K, TIME_SCALE, state} from '../apache-shared/model.js';
-import {WORK} from '../apache-shared/aircraft.js';
+import {WORK, bodyUp, gearOf} from '../apache-shared/aircraft.js';
 import {createStage} from '../apache-shared/stage.js';
 import {SYS, TALL, TOUR, TOUR_END, VIEWS} from './script.js';
 import {CHAL, CHASE, CTL, FLY_SCALE, HUD, KEYS, PILOT, makeFly} from './fly.js';
@@ -404,7 +404,7 @@ const panels = (m) => {
   for (const id of ['#m-e1', '#m-e2']) $(id).style.width = `${clamp(m.torque / 100) * 100}%`; $('#m-coll').style.width = `${m.coll}%`;
   set('#v-s', s <= 0.55 ? `${n0(m.nr)}% rpm` : `${n0(m.coll)}%`); set('#v-x', `${n0(explodeTo * 100)}%`);
   if (document.activeElement !== $('#s') || sAnim || AP.on) $('#s').value = s; $('#explode').value = explodeTo;
-  if (flying) pilot.draw(flying === 2 ? m : {...m, agl: m.height, climb: 0, air: 0, heading: 0, drift: [0, 0]});
+  if (flying) pilot.draw(flying === 2 ? m : {...m, gear: gearOf(m), wow: 100 * clamp(1 - m.lift / 0.93), agl: m.height, climb: 0, air: 0, heading: 0, drift: [0, 0]});
   schematic(m);
 };
 const frame = (now) => {
@@ -444,8 +444,8 @@ const frame = (now) => {
 
   // the arrival: from behind and above, flaring into the hover
   const a = CALM.matches ? 1 : T / INTRO; const e = 1 - ease(a) ; const far = a < 1 ? Math.pow(1 - a, 2.2) * 0.6 + e * 0.4 : 0;
-  const up = CALM.matches ? 0 : clamp(m.height / 1.5);
-  const fly = {x: 20 * far, y: 5 * far + m.height + up * 0.05 * Math.sin(T * 1.1), z: -7 * far, yaw: -16 * far + up * 0.5 * Math.sin(T * 0.5), pitch: 9 * far - 11 * Math.sin(Math.PI * clamp(a)) ** 2 * (a > 0.45 ? 1 : 0.2) * (a < 1 ? 1 : 0), roll: up * 0.6 * Math.sin(T * 0.8) + 12 * Math.sin(Math.PI * clamp(a)) * (a < 1 ? 1 : 0)};
+  const up = CALM.matches ? 0 : clamp(m.height / 1.5); const high = flying === 2 ? 0 : bodyUp(m);
+  const fly = {x: 20 * far, y: 5 * far + high + up * 0.05 * Math.sin(T * 1.1), z: -7 * far, yaw: -16 * far + up * 0.5 * Math.sin(T * 0.5), pitch: 9 * far - 11 * Math.sin(Math.PI * clamp(a)) ** 2 * (a > 0.45 ? 1 : 0.2) * (a < 1 ? 1 : 0), roll: up * 0.6 * Math.sin(T * 0.8) + 12 * Math.sin(Math.PI * clamp(a)) * (a < 1 ? 1 : 0)};
 
   const air = flying === 2 ? pilot.place() : null;
   const V = sys ? SYS[sys].cam : view === 'hero' && size.lay === 'tall' ? TALL : viewOf(view);
@@ -464,7 +464,7 @@ const frame = (now) => {
   const tm = sys ? 0.75 : 0.9;
   for (const k of ['az', 'el', 'd', 'fov', 'sx', 'sy']) smooth(cam, k, goal[k], dt, tm);
   for (let i = 0; i < 3; i++) smooth(cam.t, i, V.t[i] + (i === 1 ? explode * UP : i === 0 ? explode * (sys ? 0 : 0.9) : 0), dt, tm);
-  const shot = air ? {...cam, t: [cam.t[0] + clamp(m.drift[0] * 0.1, -2, 4), cam.t[1] - clamp(m.climb * 0.12, -0.6, 0.6), cam.t[2] + clamp(m.drift[1] * 0.1, -2, 2)]} : {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - m.height) * 0.86, cam.t[2] - fly.z * 0.86]};
+  const shot = air ? {...cam, t: [cam.t[0] + clamp(m.drift[0] * 0.1, -2, 4), cam.t[1] - clamp(m.climb * 0.12, -0.6, 0.6), cam.t[2] + clamp(m.drift[1] * 0.1, -2, 2)]} : {...cam, t: [cam.t[0] - fly.x * 0.86, cam.t[1] - (fly.y - high) * 0.86, cam.t[2] - fly.z * 0.86]};
   if (air && view === 'pilot') { off.az = clamp(off.az, -130, 130); shot.eye = {p: V.eye, az: -off.az, el: -off.el - 6, fov: clamp(62 * off.k * lerp(1, 1.25, clamp(portrait - 1)), 28, 88)}; }
   const work = {};
   if (val.xray > 0.02) for (const w of WORK) work[w] = val.xray; else if (sys) for (const w of SYS[sys].work) work[w] = val.open[sys];

@@ -125,3 +125,4 @@ at 0.2 s. Fix collisions with numbers in the parameter block, never with the cam
 - Privacy search terms live only in .privacy-terms (gitignored); never write them into any tracked file, log or commit message.
 - Tests use only Playwright's own browsers (Chromium, Firefox, WebKit), never an installed one such as Edge or Chrome: 0 entries for them in the Windows graphics settings.
 - Never make anything worse: record a baseline before a change and prove after it that nothing regressed.
+- Work in the main project folder; if a worktree is used, merge it back and sync the main folder before the run ends.

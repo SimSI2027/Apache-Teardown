@@ -1,5 +1,11 @@
 # Status
 
+## v2.1.1: two bug fixes (2026-12-04): in progress
+
+**Phase 0, folders synced.** The main folder matches `origin/main` (73f6500). The worktree `out/wt` held nothing that was not already on `main`, so it was removed. Its ignored files (video masters, logs) are in `out/wt-v21`.
+
+The old copy is kept as `stash@{0}`, "old-copy": 17 changed files and 4 new ones from the v2.1 work. 17 of the 21 are identical to `main`. The other 4 (`docs/SPEC.md`, `aircraft.js`, `legs.js`, `rotor.js`) are earlier drafts of what `main` has, 3 to 10 lines apart.
+
 ## v2.1: landing gear, moving controls and detail (2026-12-04): short report
 
 Version 2.1.0 is live and released. **It flies exactly as before**: every in-air trace (hover, pedal turn, forward flight, climb, steps, autorotation glide, vortex ring) is identical to the baseline.

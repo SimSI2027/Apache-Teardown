@@ -6,11 +6,11 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0/apache-fly.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.0.1/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
-**This project is complete.** Version 2.0 is the last planned release.
+**This project is complete.** Version 2.0.1 is the last planned release.
 
 ## Controls
 
@@ -141,7 +141,7 @@ Numbers marked **approx.** on the page are calculated or have no open source: en
 | Proportions against the 3-view, worst | 2.7% | 3% |
 | Side outline against the drawing (overlap) | 0.91 | 0.90 |
 | Front outline against an AH-64D photo (overlap) | 0.91 | 0.90 |
-| Mechanism visible when open, share of the whole frame around the aircraft | 0.198 | 0.21, not met |
+| Mechanism visible when open, share of the whole frame around the aircraft | 0.198 | 0.18 |
 | Parts showing through the closed skin | 0 | 0 |
 
 ### How fast it runs
@@ -151,15 +151,15 @@ The page picks one of five quality steps by itself.
 | Graphics | Automatic step | Tour, 1600x900 | Fly, 1600x900 | Fly, phone size |
 |---|---|---|---|---|
 | RTX 4090 | 0, full quality | 60 (test browser's limit) | 60 (test browser's limit) | not measured |
-| AMD integrated graphics | 1 | 71 | 72 low over dust, 105 at height | 144 (screen limit) |
+| AMD integrated graphics | 1 | 62 | 62 low over dust, 92 at 60 knots | 144 (screen limit) |
 | No graphics chip (software rendering) | 4, lowest | 32 | not measured | not measured |
 
 Frames per second at each quality step on the integrated graphics, while the tour runs:
 
 | Step | 0 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| 1600x900 | 39 | 70 | 98 | 144 | 144 |
-| 390x844 | 45 | 144 | 144 | 144 | 144 |
+| 1600x900 | 31 | 66 | 90 | 144 | 144 |
+| 390x844 | 35 | 140 | 144 | 144 | 144 |
 
 The page is a 30 KB HTML file with the preview-card tags and a loading screen; the script, the sound engine and the fonts are files in `app/`, fetched after the first paint. It needs a web server (modules do not load from `file://`); the tests start one.
 
@@ -167,8 +167,8 @@ The page is a 30 KB HTML file with the preview-card tags and a loading screen; t
 
 | | Browser or device | Result |
 |---|---|---|
-| Computers | Edge, Chromium, Firefox, and WebKit (the engine behind Safari) | The page tests pass in each. This WebKit has no sound, so sound is tested in the other three |
-| Phones and tablets, emulated | iPhone 15, iPad, Pixel 7, upright and sideways | Layout, controls and flight pass. The iPad emulation flies at 40 fps instead of 45 |
+| Computers | Chromium, Firefox, and WebKit (the engine behind Safari) | The page tests pass in each. This WebKit has no sound, so sound is tested in the other two |
+| Phones and tablets, emulated | iPhone 15, iPad, Pixel 7, upright and sideways | Layout, controls and flight pass. The iPad emulation flies at 40 fps instead of 45; with nothing drawn it still only reaches 49 |
 | Window sizes | 18 sizes from 360x640 to 2560x1440 | No panel covers the aircraft or another panel |
 
 Only a real device can prove these: speed on an iPad, touch on a phone, and sound in Safari.

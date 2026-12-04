@@ -3,6 +3,58 @@
 Live page, repo and release v1.5.1 (`bcd366c`). Report only, no code changed.
 Tested in Edge on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)`.
 
+## Final check of v2.0, 2026-12-04
+
+Every finding was checked again on the live page and in the code, by other means than the tests written with the fixes: `node sims/tests/audit.mjs [url]`. **41 findings verified, 4 reopened (A10, A11, A12, A14) and fixed in v2.0.1.**
+
+| ID | v2.0 | v2.0.1: what was measured, live |
+|---|---|---|
+| A01 | Verified | 13 private terms and Windows paths, whole history and tags: 0 found |
+| A02 | Verified | manual numbers or manual sites in the whole history: 0 |
+| A03 | Verified | 29 s with the Controls card open, real waiting time: no tour |
+| A04 | Verified | 0.03 m in 3 s with no key held |
+| A05 | Verified | one tap of E: engines on; one tap of R: still at 29 m |
+| A06 | Verified | compressor and turbine wheels drawn in Isolate and Alone: true, true, true, true |
+| A07 | Verified | buttons off a 844x390 screen: 0; the Controls card 8 to 346 px |
+| A08 | Verified | without WebGL the page says: "AH-64D Apache LongbowThis browser cannot show the 3D model, because WebGL 2 is missing or switched off. Update" |
+| A09 | Verified | licence file with the page: 8493 characters, MIT and Open Font texts in it |
+| A10 | Reopened: lenses were flat grey discs and the pilot sensor read as a toy | Fixed: lenses reflect a sky, the nose bay has a real floor, judged by eye against the nose photos |
+| A11 | Reopened: the panes were milky or flat grey | Fixed: the panes are clear with a sky in them and the seats show through, judged by eye against the cockpit photos |
+| A12 | Reopened: the page's own panels covered 82% of the lit cockpit displays | Fixed: lit display pixels 7859, 100% of them not covered by the page's panels |
+| A13 | Verified | engines, gearboxes and seats, which the finding names, moved 1.5 m or more (one body width is 1.28 m); all 15 big parts: mgb 1.5, core 2.5, pturb 2.6, ngb 2.5, seat_ 1.6, fuel 1.0, apu 1.1, radome 3.8, hub 2.4, turretMid 0.8, noseBay 0.7, tgb 2.1, igb 1.4, magazine 1.0, rack 2.0; tail behind the right-hand panels: no |
+| A14 | Reopened: the turning tail rotor tip ran 50 px behind the right-hand panel in Side view | Fixed: pixels of the aircraft behind the right-hand panels: side 0, top 0, rear 0 (the finding). Front and front 3/4: 6315 and 8304, only a main blade tip passing by |
+| A15 | Verified | 4 labels (Main transmiss / Tail drive sha / Intermediate g / Nose gearbox9,), fin shaft and tail rotor inside the picture: true |
+| A16 | Verified | the night sensor is 109 px below the Fly button |
+| A17 | Verified | median saturation of the skin in the picture 0.111 (photos 0.11 to 0.13) |
+| A18 | Verified | coloured pixels in the thermal picture: 0 |
+| A19 | Verified | the aircraft's width on the screen at 0.35, 0.6 and 1 s: 33%, 34%, 36% |
+| A20 | Verified | roll acceleration from the model's own constants 0.83 rad/s² per inch of stick (flight data 0.83, was 1.30) |
+| A21 | Verified | induced flow at 4.6, 6 and 9 m against free air: 0.842, 0.907, 0.959; the formula: 0.842, 0.907, 0.959 |
+| A22 | Verified | 3 s into the start-up the gauge reads 37% at 32% rpm |
+| A23 | Verified | three modes (10, 01, 00); roll rate left 2.5 s after a stick pulse: Damped 2.9, Raw 8.7 degrees per second |
+| A24 | Verified | stick 0.80 when T was pressed, 0.80 after letting go |
+| A25 | Verified | 80 s of hover with no hand on it: tour false, still flying true, at 9.1 m |
+| A26 | Verified | on the pad the page says "Start Lift Hover Land Press E or Start engines Skip"; Start engines looks different from Assist |
+| A27 | Verified | 1366x641: flight controls over the challenge box: 0 |
+| A28 | Verified | the key in W's place on a French and a Russian keyboard climbs 2.5 and 1.8 m |
+| A29 | Verified | with "reduce motion": 0.00 m moved in the first 1.5 s, tour after 8 s: false |
+| A30 | Verified | mean brightness before and after a lost context: 155.8 and 155.8 |
+| A31 | Verified | on a tablet the card shows 8 touch lines and 0 keyboard lines |
+| A32 | Verified | 390x844 in Fly mode: title parts under "Back to study": 0 |
+| A33 | Verified | both chips answer: ANGLE (AMD, ANGLE (NVIDIA |
+| A34 | Verified | button outline 3.04:1, the drawing's orange 3.60:1 |
+| A35 | Verified | the picture is called "3D model of an AH-64D Apache Longbow helicopter. The buttons and sliders on this page open it, run it and fly it.", main region: true |
+| A36 | Verified | 40 presses of Tab in the open setup panel, focus left it 0 times |
+| A37 | Verified | with a 47 px notch and a 21 px home bar: 0 buttons reach into them |
+| A38 | Verified | drift reads "17 kt", the model 17 kt |
+| A39 | Verified | 761 m away the page shows "760 m" and an arrow |
+| A40 | Verified | recorded throttle, flown by keyboard: the hint showed for 10 s, gone after 10 s of 30 |
+| A41 | Verified | pitching at 1 rad/s rolls the aircraft at 1.04 rad/s² (table: 1.04) |
+| A42 | Verified | README names the cutaway drawing and its author |
+| A43 | Verified | README gives the tour's 25 s and no longer promises 75 s |
+| A44 | Verified | LICENSE: MIT License  Copyright (c) 2026 ED |
+| A45 | Verified | 0 recordings in the repo, 0 never named in the code |
+
 ## The 5 changes that would most improve the page
 
 | | Change | Why |

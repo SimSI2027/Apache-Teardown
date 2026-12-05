@@ -1,10 +1,42 @@
 # Status
 
-## v2.1.1: two bug fixes (2026-12-04): in progress
+## v2.1.1: two bug fixes (2026-12-04): short report
 
-**Phase 0, folders synced.** The main folder matches `origin/main` (73f6500). The worktree `out/wt` held nothing that was not already on `main`, so it was removed. Its ignored files (video masters, logs) are in `out/wt-v21`.
+Version 2.1.1 is live and released. The main folder matches `origin/main`.
 
-The old copy is kept as `stash@{0}`, "old-copy": 17 changed files and 4 new ones from the v2.1 work. 17 of the 21 are identical to `main`. The other 4 (`docs/SPEC.md`, `aircraft.js`, `legs.js`, `rotor.js`) are earlier drafts of what `main` has, 3 to 10 lines apart.
+### The fly-in jumped back
+
+- **Cause:** one line in the fly-in's pitch switched the landing flare on in a single frame, 2.3 s after the fly-in starts. The nose snapped up 9 degrees and the aircraft slid up to 26 cm back along its path. It is in every version since v1.0, so the landing gear did not cause it, and the clock itself never dropped. It only looked like the aircraft going back in time.
+- **Fix:** the flare now eases in. The page is also ready before the fly-in starts (files, shaders, quality step), and a slow frame can no longer make the aircraft skip ahead.
+- **Found on the way and fixed:** landing from the study view, the tour and Start-up dropped the aircraft at 15 m/s. It is now 1.7 m/s. Pressing Fly during the fly-in no longer snaps the aircraft to the pad.
+- **Test:** `sims/tests/arrival.mjs` fails if the intro clock or the aircraft ever goes backwards, or anything jumps. It covers cold and warm loads, a 400 ms stall, a processor slowed 4 and 8 times, the lowest quality steps, and every hand-off to the physics: the tour's flight, back to the pad, the challenges, the first-flight guide and Fly. It fails on v1.0, v2.0.1 and v2.1, and passes now.
+
+### The loud noise on touchdown
+
+- **Cause:** v2.1 added two sounds to every landing: oil hiss in the struts, and a hard knock at full strength when a strut came near the end of its stroke. In a gentle landing the tail strut did that 1.2 s after touching down. Assist also dropped the lever the moment the tail wheel touched, so the main wheels fell the last of the way at 1.9 m/s.
+- **Fix:** both sounds are gone. Each wheel makes one soft knock when it really lands, scaled by the energy its leg takes, with a ceiling. The tail is the quietest. Assist lowers the nose at 0.4 m/s instead of dropping it, so the main wheels meet the ground at 0.4 m/s.
+- **Measured:** the loudest moment of a gentle landing was 13 dB above the engine noise and is now 3 dB above it. Turbine, rotor, tail rotor, slap and wind are as loud as in v2.0.1 (0.00 dB apart).
+- **Tests in `sound.mjs`:** one knock per wheel on gentle and firm landings, the tail quieter than the mains, a peak level, no clipping, and no knocks while standing, lifting off, taxiing or braking.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Flight in the air against the baseline | Identical |
+| Landings | Touchdown sink and time unchanged; a landing in Assist takes 2 to 3 s longer to settle its weight |
+| Speed against v2.1 on the AMD chip | Level at every quality step |
+| Local: Chromium, Firefox, WebKit | All pass |
+| Local: iPhone, iPad, Pixel, upright and sideways | All pass except flight speed on the iPad |
+| Live page: the same browsers and devices | The same: all pass except flight speed on the iPad |
+| The 45 findings of the v2.0 audit (`audit.mjs`) | All pass; the nose and cockpit pictures look as in v2.1 |
+| Privacy search on a fresh clone | 0 hits |
+
+- **Still failing: iPad flight speed.** The emulated iPad flies at 40 to 42 fps, goal 45. v2.1 gives 42 on the same machine.
+- **Media:** only the Fly clip showed a bug (its touchdown), so only the clip was rendered again. The film and the short are the v2.1 files.
+- **Loading** on the AMD chip takes about 0.4 s longer than in v2.1, because the page is warmed up before it shows.
+- **One long frame** (56 to 70 ms) remains about 5 s after loading on the AMD chip, at desktop size. The browser causes it, and it moves the aircraft no further than one usual frame and a half.
+
+**Folders:** the worktree `out/wt` held nothing that was not already on `main`, so it was removed. Its ignored files (video masters, logs) are in `out/wt-v21`. The old copy is kept as `stash@{0}`, "old-copy": 17 changed files and 4 new ones from the v2.1 work. 17 of the 21 are identical to `main`. The other 4 (`docs/SPEC.md`, `aircraft.js`, `legs.js`, `rotor.js`) are earlier drafts of what `main` has, 3 to 10 lines apart.
 
 ## v2.1: landing gear, moving controls and detail (2026-12-04): short report
 

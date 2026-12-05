@@ -6,7 +6,7 @@ An AH-64D Apache Longbow built entirely in code, running from one model, that ta
 
 [![The finished aircraft](media/hero.jpg)](https://simsi2027.github.io/Apache-Teardown/)
 
-Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1/apache-fly.mp4).
+Watch the [21 second film](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1.1/apache-film.mp4), the [10 second short](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1.1/apache-short.mp4) or the [10 second flight](https://github.com/SimSI2027/Apache-Teardown/releases/download/v2.1.1/apache-fly.mp4).
 
 Unofficial study model, not affiliated with any manufacturer or the US Army.
 
@@ -50,7 +50,7 @@ Without the guide: **Start engines**, wait about 9 seconds for the rotor, then p
 
 **Pilot camera** sits in the rear seat. The canopy frame, the horizon, the flight path and the main numbers stay in view; drag, or use the stick's hat, to look around.
 
-**Sound** is off until you switch it on. It follows the flight: rotor beat, engine whine, blade slap, wind, and a knock when the wheels touch down.
+**Sound** is off until you switch it on. It follows the flight: rotor beat, engine whine, blade slap, wind, and a soft knock as each wheel touches down.
 
 | Mode | What it does |
 |---|---|
@@ -199,6 +199,7 @@ node sims/tests/flight.test.mjs   # the flight model against published numbers
 node sims/tests/fly.mjs           # the same flight through the page's own controls
 node sims/tests/hotas.mjs         # the same flight with a stick, throttle and pedals
 node sims/tests/challenge.mjs     # the pilot camera and both challenges, flown by a script
+node sims/tests/arrival.mjs       # the fly-in only ever moves forward, and no hand-off jumps
 node sims/tests/sound.mjs         # the sound follows the flight and never clips
 sh sims/media.sh                  # the stills and videos
 ```
